@@ -1,0 +1,554 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Self Assessment estimator</title>
+<style>
+/* VOICE: exact, calm money tool. IDEA: a payroll adviser's worksheet that recalculates live.
+   PICTURE: the stat cards and the pension + ISA growth chart.
+   COLOUR and TYPE: dark slate (spec asks for dark); blue pension, green ISA, amber warnings; system sans + mono figures.
+   LAYOUT: inputs left, results right; one column below 900px. */
+:root{color-scheme:dark;--bg:#0d1117;--panel:#151b23;--soft:#1c232d;--line:#2a3340;--ink:#e8edf3;--muted:#93a0b0;--dim:#64707f;--acc:#5b9dff;--accSoft:rgba(91,157,255,.14);--good:#4fd18b;--warn:#f0b955;--bad:#ef6b6b;--sans:Inter,-apple-system,"Segoe UI",Roboto,sans-serif;--mono:"JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 var(--sans);overflow-x:clip}
+button,input,select{font:inherit;color:inherit}
+a{color:var(--acc)}
+header{border-bottom:1px solid var(--line);background:var(--panel);position:sticky;top:0;z-index:5}
+.top{max-width:1320px;margin:0 auto;padding:12px max(2vw,14px);display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between}
+h1{font-size:19px;margin:0;font-weight:650}
+h1 small{color:var(--muted);font-weight:500;font-size:13px;margin-left:8px}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:9px;overflow:hidden;background:var(--soft);flex-wrap:wrap}
+.seg button{border:0;background:none;padding:9px 16px;min-height:40px;cursor:pointer;color:var(--muted);font-weight:600}
+.seg button[aria-pressed=true]{background:var(--acc);color:#06101f}
+.btn{background:var(--soft);border:1px solid var(--line);border-radius:8px;padding:8px 14px;min-height:40px;cursor:pointer}
+.btn:hover{border-color:var(--acc)}
+:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.layout{max-width:1320px;margin:0 auto;padding:18px max(2vw,14px) 40px;display:grid;grid-template-columns:minmax(0,370px) minmax(0,1fr);gap:18px;align-items:start}
+@media(max-width:900px){.layout{grid-template-columns:minmax(0,1fr)}}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px 16px 18px;margin-bottom:18px}
+.panel h2{font-size:14px;margin:0 0 12px;font-weight:650}
+.panel h3{font-size:13px;margin:14px 0 8px;font-weight:650;color:var(--muted)}
+.field{display:block;margin-bottom:12px}
+.lab{display:flex;justify-content:space-between;gap:8px;font-size:13px;font-weight:550;margin-bottom:5px}
+.hint{display:block;font-size:12px;color:var(--dim);margin-top:4px}
+.row2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+.pre{position:relative;display:block}
+.pre>span{position:absolute;left:10px;top:50%;transform:translateY(-50%);color:var(--muted);font-size:14px;pointer-events:none}
+.pre.r>span{left:auto;right:10px}
+.pre input[type=number]{padding-left:26px}.pre.r input[type=number]{padding-left:10px;padding-right:28px}
+input[type=number],input[type=text],select{width:100%;padding:9px 10px;min-height:42px;background:var(--soft);border:1px solid var(--line);border-radius:7px;font-family:var(--mono);font-size:16px}
+input[type=text],select{font-family:var(--sans);font-size:15px}
+.toggle{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 12px;background:var(--soft);border:1px solid var(--line);border-radius:8px;margin-bottom:12px}
+.toggle b{font-size:13px}.toggle small{display:block;color:var(--dim);font-size:12px}
+.toggle input{width:20px;height:20px;accent-color:var(--acc);flex:none}
+.person{border:1px dashed var(--line);border-radius:10px;padding:12px;margin-bottom:12px}
+.person h3{margin-top:0}
+.stats{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:12px;margin-bottom:14px}
+.stat{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px 14px}
+.stat .k{font-size:12px;color:var(--muted)}
+.stat .v{font-family:var(--mono);font-size:clamp(18px,1.8vw,22px);font-weight:600;white-space:nowrap;letter-spacing:-.02em;overflow:hidden;text-overflow:ellipsis}
+.stat .s{font-size:12px;color:var(--muted)}
+.stat.lead{border-color:rgba(91,157,255,.5)}.stat.lead .v{color:var(--acc)}
+.msgs{display:grid;gap:8px;margin-bottom:14px}
+.warn{border-left:3px solid var(--warn);background:rgba(240,185,85,.08);padding:9px 12px;border-radius:0 8px 8px 0;font-size:14px}
+.warn.bad{border-color:var(--bad);background:rgba(239,107,107,.09)}
+.note{border-left:3px solid var(--acc);background:var(--accSoft);padding:9px 12px;border-radius:0 8px 8px 0;font-size:14px}
+.recs{margin:0;padding:0;list-style:none;display:grid;gap:8px}
+.recs li{background:var(--soft);border-radius:8px;padding:10px 12px;font-size:14px}
+.recs li b{color:var(--good)}
+.fig{position:relative;height:320px}
+.fig svg{position:absolute;inset:0;width:100%;height:100%}
+.legend{display:flex;flex-wrap:wrap;gap:16px;font-size:12px;color:var(--muted);margin-bottom:8px}
+.legend i{display:inline-block;width:12px;height:12px;border-radius:3px;vertical-align:-1px;margin-right:6px}
+.tip{position:absolute;pointer-events:none;background:#0a0e14;border:1px solid var(--line);border-radius:8px;padding:7px 10px;font-size:12px;font-family:var(--mono);white-space:nowrap;display:none;z-index:2}
+.scroll{overflow-x:auto;border:1px solid var(--line);border-radius:8px}
+.scroll.tall{max-height:380px;overflow-y:auto}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th{position:sticky;top:0;background:var(--soft);text-align:left;font-size:12px;color:var(--muted);font-weight:600;padding:9px 10px;border-bottom:1px solid var(--line);white-space:nowrap}
+td{padding:7px 10px;border-bottom:1px solid var(--line);white-space:nowrap}
+td.n,th.n{text-align:right;font-family:var(--mono)}
+tr.tot td{font-weight:700;background:var(--soft)}
+tr.best td{background:rgba(79,209,139,.10)}
+tr:last-child td{border-bottom:0}
+details.tests summary{cursor:pointer;font-weight:650;font-size:14px;min-height:30px}
+td.ok{color:var(--good)}td.no{color:var(--bad)}
+.tests td{white-space:normal}
+footer{max-width:1320px;margin:0 auto;padding:0 max(2vw,14px) 36px;color:var(--dim);font-size:12px}
+.hide{display:none!important}
+@media(max-width:520px){h1 small{display:block;margin:0}.fig{height:260px}.stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+.blk{border:1px dashed var(--line);border-radius:10px;padding:12px;margin-bottom:10px;position:relative}
+.blk .x{position:absolute;top:6px;right:6px}
+.x{background:none;border:0;color:var(--dim);font-size:20px;cursor:pointer;min-height:34px;min-width:34px;border-radius:6px}
+.x:hover{color:var(--bad);background:var(--bg)}
+.addbtn{width:100%;border-style:dashed}
+.pages{display:grid;gap:8px}
+.pages div{background:var(--soft);border-radius:8px;padding:10px 12px;font-size:14px}
+.pages b{font-family:var(--mono);color:var(--acc);margin-right:6px}
+.check{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:6px}
+.check label{display:flex;gap:8px;align-items:flex-start;font-size:14px;background:var(--soft);border-radius:8px;padding:8px 10px;min-height:44px}
+.check input{width:18px;height:18px;margin-top:2px;accent-color:var(--good);flex:none}
+.strip select{min-height:34px;padding:4px 8px;font-size:13px}
+tr.grp td{background:var(--bg);color:var(--muted);font-size:12px;font-weight:600}
+.yeartabs button{padding:9px 13px}
+</style>
+</head>
+<body>
+<header>
+  <div class="top">
+    <h1>Self Assessment estimator <small>UK, one tax year at a time</small></h1>
+    <div style="display:flex;gap:10px;flex-wrap:wrap">
+      <div class="seg yeartabs" id="years" aria-label="Tax year"></div>
+      <button type="button" class="btn" id="example">Load example</button>
+      <button type="button" class="btn" id="reset">Reset this year</button>
+    </div>
+  </div>
+</header>
+
+<main class="layout">
+  <aside id="form"></aside>
+  <section>
+    <div class="stats" id="stats"></div>
+    <div class="msgs" id="msgs"></div>
+
+    <section class="panel"><h2>Income tax computation <small class="hint" style="display:inline">— same order as HMRC's SA302</small></h2>
+      <div class="scroll"><table><thead><tr><th>Band</th><th class="n">Amount</th><th class="n">Rate</th><th class="n">Tax</th></tr></thead><tbody id="comp"></tbody></table></div>
+    </section>
+    <section class="panel" id="ftcrPanel"><h2>Foreign Tax Credit Relief</h2>
+      <div class="scroll"><table><thead><tr><th>Source</th><th class="n">Gross £</th><th class="n">Foreign tax £</th><th class="n">Treaty cap</th><th class="n">UK tax on it</th><th class="n">Credit</th></tr></thead><tbody id="ftcr"></tbody></table></div>
+      <p class="hint" id="fxNote"></p>
+    </section>
+    <section class="panel" id="cgtPanel"><h2>Capital gains</h2>
+      <div class="scroll"><table><thead><tr><th>Disposal</th><th class="n">Proceeds</th><th class="n">Costs</th><th class="n">Gain</th><th class="n">AEA</th><th class="n">At basic</th><th class="n">At higher</th><th class="n">Tax</th></tr></thead><tbody id="cgt"></tbody></table></div>
+      <p class="hint" id="cgtNote"></p>
+    </section>
+    <section class="panel"><h2>Penalties and interest</h2><div id="penalties"></div></section>
+    <section class="panel"><h2>Supplementary pages needed</h2><div class="pages" id="pages"></div>
+      <p class="hint">Box numbers shown are the ones that rarely change between years; check each against the form for your year.</p></section>
+    <section class="panel" id="stripPanel"><h2>All saved years</h2>
+      <div class="scroll strip"><table><thead><tr><th>Year</th><th class="n">Liability</th><th class="n">Paid</th><th class="n">Balancing</th><th>Status</th><th>Deadline</th></tr></thead><tbody id="strip"></tbody></table></div>
+    </section>
+    <section class="panel"><h2>Document checklist</h2>
+      <h3>Identity (all years)</h3><div class="check" id="chkId"></div>
+      <h3 id="chkYearTitle"></h3><div class="check" id="chkYear"></div>
+    </section>
+    <section class="panel tests">
+      <details class="tests"><summary>Spec test cases (live check)</summary>
+        <div class="scroll" style="margin-top:10px"><table><thead><tr><th>Case</th><th>Expected</th><th>This page</th><th></th></tr></thead><tbody id="testBody"></tbody></table></div>
+      </details>
+    </section>
+  </section>
+</main>
+<footer>An estimator for preparing a return, not filing software. Not financial or tax advice — check with a qualified adviser before acting. Rules for 2023/24 to 2026/27 (England, Wales and Northern Ireland; Scottish bands not modelled). Interest assumes the Base Rate you enter applied throughout. Everything you type stays in this browser.</footer>
+
+<script>
+{
+// ===== UK TAX CONSTANTS (England, Wales & NI) — from 00-uk-tax-rules.md =====
+const TAX_YEARS = {
+  "2023/24": { pa:12570, paTaperStart:100000, basicBand:37700, addThreshold:125140, rates:[0.20,0.40,0.45],
+    srsBand:5000, psa:{basic:1000,higher:500,additional:0}, divAllowance:1000, divRates:[0.0875,0.3375,0.3935],
+    aea:6000, cgtRes:[0.18,0.28], cgtOther:[0.10,0.20], start:"2023-04-06", end:"2024-04-05" },
+  "2024/25": { pa:12570, paTaperStart:100000, basicBand:37700, addThreshold:125140, rates:[0.20,0.40,0.45],
+    srsBand:5000, psa:{basic:1000,higher:500,additional:0}, divAllowance:500, divRates:[0.0875,0.3375,0.3935],
+    aea:3000, cgtRes:[0.18,0.24], cgtOther:[0.10,0.20], cgtOtherFrom30Oct2024:[0.18,0.24], start:"2024-04-06", end:"2025-04-05" },
+  "2025/26": { pa:12570, paTaperStart:100000, basicBand:37700, addThreshold:125140, rates:[0.20,0.40,0.45],
+    srsBand:5000, psa:{basic:1000,higher:500,additional:0}, divAllowance:500, divRates:[0.0875,0.3375,0.3935],
+    aea:3000, cgtRes:[0.18,0.24], cgtOther:[0.18,0.24], start:"2025-04-06", end:"2026-04-05" },
+  "2026/27": { pa:12570, paTaperStart:100000, basicBand:37700, addThreshold:125140, rates:[0.20,0.40,0.45],
+    srsBand:5000, psa:{basic:1000,higher:500,additional:0}, divAllowance:500, divRates:[0.1075,0.3575,0.3935], // 10.75% / 35.75% marked (verify)
+    aea:3000, cgtRes:[0.18,0.24], cgtOther:[0.18,0.24], start:"2026-04-06", end:"2027-04-05" }
+};
+const NI = { pt:12570, uel:50270, eeMain:0.08, eeUpper:0.02, erRate:0.15, erThreshold:5000, employmentAllowance:10500 };
+const PENSION = { aa:60000, aaTaperThreshold:200000, aaTaperAdjusted:260000, aaMin:10000, lsa:268275, lsdba:1073100,
+  reliefGrossUp:1.25, nonEarnerGross:3600, nonEarnerNet:2880, nmpa:57, nmpaFrom:"6 April 2028" };
+const ISA = { allowance:20000, lisaMax:4000, lisaBonus:0.25, lisaOpenTo:39, lisaBonusTo:50 };
+const CT = { small:0.19, main:0.25, lower:50000, upper:250000, mrFraction:3/200 };
+const MARRIAGE_ALLOWANCE = { transfer:1260, value:252 };
+const TERMINATION_EXEMPT = 30000;
+
+// ===== income tax engine =====
+// nonSav: non-savings income; sav: savings; div: dividends; top: non-savings slice taxed last (termination excess);
+// ext: gross Gift Aid + relief-at-source contributions (reduce ANI, extend bands).
+function incomeTax({ nonSav=0, sav=0, div=0, top=0, ext=0, year="2026/27" }){
+  const Y = TAX_YEARS[year];
+  const total = nonSav + sav + div + top;
+  const ani = Math.max(0, total - ext);
+  const pa = Math.max(0, Y.pa - Math.max(0, ani - Y.paTaperStart) / 2);
+  const basicTop = Y.basicBand + ext, addTop = Y.addThreshold + ext;
+  // personal allowance: non-savings, then savings, then dividends, then top slice
+  let paLeft = pa;
+  const take = x => { const u = Math.min(paLeft, x); paLeft -= u; return x - u; };
+  const ns = take(nonSav), sv = take(sav), dv = take(div), tp = take(top);
+  const taxable = ns + sv + dv + tp;
+  const status = taxable > addTop ? "additional" : taxable > basicTop ? "higher" : "basic";
+  const rows = []; let pos = 0;
+  const bandName = ["Basic rate","Higher rate","Additional rate"];
+  // spread `amt` from current position across bands; rateSet = [r1,r2,r3]
+  function fill(group, amt, rateSet, zeroLabel){
+    if (amt <= 0) return;
+    const edges = [basicTop, addTop, Infinity];
+    let left = amt;
+    for (let b = 0; b < 3 && left > 1e-9; b++){
+      const room = Math.max(0, edges[b] - pos); if (room <= 0) continue;
+      const a = Math.min(room, left);
+      const rate = zeroLabel ? 0 : rateSet[b];
+      rows.push({ group, band: zeroLabel || bandName[b], amount:a, rate, tax:a*rate });
+      pos += a; left -= a;
+    }
+  }
+  fill("Pay, pensions and other income", ns, Y.rates);
+  // savings: starting rate, PSA, then rates
+  const srs = Math.max(0, Y.srsBand - (ns + tp));
+  const srsUse = Math.min(sv, srs);
+  fill("Savings interest", srsUse, Y.rates, "Starting rate for savings");
+  const psa = Y.psa[status];
+  const psaUse = Math.min(sv - srsUse, psa);
+  fill("Savings interest", psaUse, Y.rates, "Personal Savings Allowance");
+  fill("Savings interest", sv - srsUse - psaUse, Y.rates);
+  const daUse = Math.min(dv, Y.divAllowance);
+  fill("Dividends", daUse, Y.divRates, "Dividend allowance");
+  fill("Dividends", dv - daUse, Y.divRates);
+  fill("Termination payment (top slice)", tp, Y.rates);
+  const tax = rows.reduce((a,r)=>a+r.tax,0);
+  return { total, ani, pa, basicTop, addTop, taxable, status, rows, tax };
+}
+function employeeNI(pay){ return Math.max(0, Math.min(pay, NI.uel) - NI.pt) * NI.eeMain + Math.max(0, pay - NI.uel) * NI.eeUpper; }
+function marginalRate(gross){ // income tax marginal rate on non-savings income at this gross level
+  if (gross > 125140) return 0.45; if (gross > 100000) return 0.60; if (gross > 50270) return 0.40; if (gross > 12570) return 0.20; return 0; }
+function taperedAA(thresholdIncome, adjustedIncome){
+  if (thresholdIncome <= PENSION.aaTaperThreshold || adjustedIncome <= PENSION.aaTaperAdjusted) return PENSION.aa;
+  return Math.max(PENSION.aaMin, PENSION.aa - (adjustedIncome - PENSION.aaTaperAdjusted) / 2);
+}
+function corporationTax(profit, assoc=1){
+  if (profit <= 0) return { ct:0, marginal:0, band:"No profit" };
+  const lo = CT.lower/assoc, up = CT.upper/assoc;
+  if (profit <= lo) return { ct:profit*CT.small, marginal:CT.small, band:"Small profits rate 19%" };
+  if (profit >= up) return { ct:profit*CT.main, marginal:CT.main, band:"Main rate 25%" };
+  return { ct: profit*CT.main - CT.mrFraction*(up - profit), marginal:0.265, band:"Marginal relief band (26.5% marginal)" };
+}
+
+// ===== Self Assessment calculation =====
+const SA = { poaThreshold:1000, poaPaidShare:0.80, lateFile:100, daily:10, dailyMaxDays:90, pct:0.05, minPenalty:300,
+  latePay:0.05, interestUplift:0.04, interestUpliftOld:0.025, upliftChange:"2025-04-06", cgtOtherSwitch:"2024-10-30" };
+const D = s => { if (!s) return null; const [y,m,d] = s.split("-").map(Number); return new Date(Date.UTC(y,m-1,d)); };
+const iso = d => d.toISOString().slice(0,10);
+const addMonths = (d, n) => { const x = new Date(d); const day = x.getUTCDate(); x.setUTCDate(1); x.setUTCMonth(x.getUTCMonth()+n); const last = new Date(Date.UTC(x.getUTCFullYear(), x.getUTCMonth()+1, 0)).getUTCDate(); x.setUTCDate(Math.min(day,last)); return x; };
+const days = (a,b) => Math.round((b - a) / 86400000);
+function monthsLate(due, when){ let m=0; while (addMonths(due, m+1) <= when) m++; return when > due ? m : -1; }
+function yearDates(year){ const y0 = +year.slice(0,4); return { due: `${y0+2}-01-31`, poa2: `${y0+2}-07-31`, paper:`${y0+1}-10-31`, register:`${y0+1}-10-05` }; }
+
+function cgtRates(year, g){
+  const Y = TAX_YEARS[year];
+  if (g.type === "residential") return Y.cgtRes;
+  if (year === "2024/25" && g.date && g.date >= SA.cgtOtherSwitch) return Y.cgtOtherFrom30Oct2024;
+  return Y.cgtOther;
+}
+function gainOf(g){
+  const fx = g.foreign;
+  const pr = fx ? (g.saleRate||1) : 1, cr = fx ? (g.purchaseRate||1) : 1;
+  const proceeds = (g.proceeds||0)/pr, cost = (g.cost||0)/cr, buyCosts = (g.buyCosts||0)/cr, sellCosts = (g.sellCosts||0)/pr, impr = (g.improvements||0)/cr;
+  return { proceeds, cost, costs: buyCosts + sellCosts, improvements: impr, gain: proceeds - cost - buyCosts - sellCosts - impr, foreignTax: (g.foreignTax||0)/(fx ? pr : 1) };
+}
+// CGT on a set of disposals; basicLeft = basic-rate band left after income
+function cgtOn(year, gains, basicLeft){
+  const Y = TAX_YEARS[year];
+  const items = gains.map(g => ({ g, rates: cgtRates(year, g), amt: gainOf(g).gain }));
+  let loss = -items.filter(i=>i.amt<0).reduce((a,i)=>a+i.amt,0);
+  const pos = items.filter(i=>i.amt>0).sort((a,b)=>b.rates[1]-a.rates[1]);
+  pos.forEach(i=>{ i.left=i.amt; const u=Math.min(loss,i.left); i.left-=u; loss-=u; });
+  let aea = Y.aea; pos.forEach(i=>{ const u=Math.min(aea,i.left); i.aea=u; i.left-=u; aea-=u; });
+  let band = Math.max(0, basicLeft);
+  [...pos].sort((a,b)=>(b.rates[1]-b.rates[0])-(a.rates[1]-a.rates[0])).forEach(i=>{ const u=Math.min(band,i.left); i.basic=u; band-=u; i.higher=i.left-u; i.tax=u*i.rates[0]+i.higher*i.rates[1]; });
+  const tax = pos.reduce((a,i)=>a+i.tax,0);
+  return { tax, items: pos, net: items.reduce((a,i)=>a+i.amt,0), aeaUsed: Y.aea - aea };
+}
+
+function calcSA(Y, today){
+  const year = Y.year, Tz = TAX_YEARS[year];
+  today = today || new Date();
+  const emps = Y.employments || [];
+  const pay = emps.reduce((a,e)=>a+(e.pay||0),0), benefits = emps.reduce((a,e)=>a+(e.benefits||0),0);
+  const paye = emps.reduce((a,e)=>a+(e.tax||0),0);
+  const termTotal = emps.reduce((a,e)=>a+(e.termTotal||0),0);
+  const termTaxable = emps.reduce((a,e)=>a+Math.max(0,(e.termTotal||0)-TERMINATION_EXEMPT),0);
+  const foreign = (Y.foreign||[]).map(f => { const r = f.rate||1; return {...f, gbp:(f.amount||0)/r, taxGbp:(f.foreignTax||0)/r}; });
+  const fSum = t => foreign.filter(f=>f.type===t).reduce((a,f)=>a+f.gbp,0);
+  const nonSav = pay + benefits + fSum("other");
+  const sav = (Y.ukInterest||0) + fSum("interest");
+  const div = (Y.ukDividends||0) + fSum("dividends");
+  const ext = ((Y.giftAid||0) + (Y.rasNet||0)) * PENSION.reliefGrossUp;
+  const base = { nonSav, sav, div, top:termTaxable, ext, year };
+  const it = incomeTax(base);
+  const noExt = incomeTax({...base, ext:0});
+  const higherRateRelief = Math.max(0, noExt.tax - it.tax);
+  // FTCR per foreign source
+  const ftcr = foreign.map(f => {
+    const key = f.type==="interest" ? "sav" : f.type==="dividends" ? "div" : "nonSav";
+    const without = incomeTax({...base, [key]: base[key] - f.gbp}).tax;
+    const ukTax = it.tax - without;
+    const treaty = (f.treatyPct!==null && f.treatyPct!=="" && f.treatyPct!==undefined && !isNaN(f.treatyPct)) ? f.gbp*f.treatyPct/100 : Infinity;
+    const credit = Math.max(0, Math.min(f.taxGbp, treaty, ukTax));
+    return { ...f, ukTax, treaty, credit };
+  });
+  const ftcrTotal = ftcr.reduce((a,f)=>a+f.credit,0);
+  // CGT
+  const gains = Y.gains || [];
+  const basicLeft = Math.max(0, it.basicTop - it.taxable);
+  const cg = cgtOn(year, gains, basicLeft);
+  const cgtFtcr = gains.map((g,idx) => { const gi = gainOf(g); if (!(gi.foreignTax>0)) return { idx, credit:0, ukTax:0, foreignTax:0 };
+    const without = cgtOn(year, gains.filter((_,j)=>j!==idx), basicLeft).tax; const ukTax = cg.tax - without;
+    return { idx, foreignTax: gi.foreignTax, ukTax, credit: Math.max(0, Math.min(gi.foreignTax, ukTax)) }; });
+  const cgtCredit = cgtFtcr.reduce((a,c)=>a+c.credit,0);
+  const incomeTaxDue = it.tax - ftcrTotal;
+  const liability = incomeTaxDue + cg.tax - cgtCredit;
+  const paid = paye + (Y.ukInterestTax||0);
+  const balancing = liability - paid;
+  const saLiab = Math.max(0, balancing);
+  const poaNeeded = saLiab >= SA.poaThreshold && paid < SA.poaPaidShare * liability;
+  const poaEach = poaNeeded ? saLiab/2 : 0;
+  // compliance
+  const dates = yearDates(year);
+  const due = D(Y.dueDate || dates.due);
+  const filed = Y.filedDate ? D(Y.filedDate) : today;
+  const payDate = Y.paidDate ? D(Y.paidDate) : today;
+  const ml = monthsLate(due, filed);
+  const pen = [];
+  if (filed > due){
+    pen.push(["Late filing — initial", SA.lateFile]);
+    if (ml >= 3){ const start = addMonths(due,3); const d = Math.min(SA.dailyMaxDays, Math.max(0, days(start, filed)+1)); pen.push([`Daily penalty — ${d} days × £10`, Math.min(SA.daily*SA.dailyMaxDays, d*SA.daily)]); }
+    if (ml >= 6) pen.push(["6 months late — greater of 5% or £300", Math.max(SA.pct*saLiab, SA.minPenalty)]);
+    if (ml >= 12) pen.push(["12 months late — greater of 5% or £300", Math.max(SA.pct*saLiab, SA.minPenalty)]);
+  }
+  const payPen = [];
+  if (saLiab > 0){
+    [[addDays(due,30),"30 days"],[addMonths(due,6),"6 months"],[addMonths(due,12),"12 months"]].forEach(([d,l]) => { if (payDate > d) payPen.push([`Late payment — 5% at ${l}`, SA.latePay*saLiab]); });
+  }
+  let interest = 0;
+  if (saLiab > 0 && payDate > due){
+    const ch = D(SA.upliftChange), br = (Y.baseRate||0)/100;
+    const d1 = Math.max(0, days(due, payDate < ch ? payDate : ch)), d2 = Math.max(0, days(due > ch ? due : ch, payDate));
+    interest = saLiab * ((d1 * (br + SA.interestUpliftOld)) + (d2 * (br + SA.interestUplift))) / 365;
+  }
+  const penalties = pen.reduce((a,p)=>a+p[1],0) + payPen.reduce((a,p)=>a+p[1],0);
+  return { year, it, noExt, higherRateRelief, ftcr, ftcrTotal, cg, cgtFtcr, cgtCredit, incomeTaxDue, liability, paid, balancing, saLiab,
+    poaNeeded, poaEach, paidShare: liability>0 ? paid/liability : 1, dates, due, filed, monthsLate: ml, pen, payPen, penalties, interest,
+    totals:{ pay, benefits, paye, termTotal, termTaxable, nonSav, sav, div, ext, total: nonSav+sav+div+termTaxable }, foreign };
+}
+function addDays(d,n){ const x=new Date(d); x.setUTCDate(x.getUTCDate()+n); return x; }
+
+
+const YEARS = Object.keys(TAX_YEARS);
+const blankEmp = () => ({name:"", pay:0, tax:0, benefits:0, termTotal:0, termExempt:0});
+const blankYear = y => ({year:y, employments:[blankEmp()], ukInterest:0, ukInterestTax:0, ukDividends:0, foreign:[], giftAid:0, rasNet:0, salSac:0, gains:[],
+  dueDate:yearDates(y).due, filedDate:"", paidDate:"", baseRate:4.0, lastYearLiability:0, status:"Not started"});
+const DEFAULT = () => ({active:"2025/26", years:Object.fromEntries(YEARS.map(y=>[y,blankYear(y)])), checks:{}});
+const KEY = "selfAssessment.v1";
+let S = DEFAULT();
+try { const s = JSON.parse(localStorage.getItem(KEY)||"null"); if (s && s.years) { S = {...DEFAULT(), ...s}; YEARS.forEach(y=>{ S.years[y] = {...blankYear(y), ...(s.years[y]||{})}; }); } } catch(e) {}
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch(e) {} };
+const Y = () => S.years[S.active];
+const getK = k => k.split(".").reduce((o,p)=>o&&o[p], Y());
+const setK = (k,v) => { const ps=k.split("."); let o=Y(); ps.slice(0,-1).forEach(p=>o=o[p]); o[ps[ps.length-1]]=v; };
+
+const esc = s => String(s??"").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const gbp = n => !isFinite(n) ? "—" : (n<-0.005?"−":"") + "£" + Math.abs(n).toLocaleString("en-GB",{minimumFractionDigits:2,maximumFractionDigits:2});
+const gbp0 = n => (n<-0.5?"−":"") + "£" + Math.round(Math.abs(n)).toLocaleString("en-GB");
+const pct = (x,d=1) => (x*100).toFixed(d) + "%";
+const fmtDate = d => d ? d.toLocaleDateString("en-GB",{day:"numeric",month:"short",year:"numeric",timeZone:"UTC"}) : "—";
+const $ = id => document.getElementById(id);
+const card = (k,v,s,c="") => `<div class="stat ${c}"><div class="k">${esc(k)}</div><div class="v">${esc(v)}</div>${s?`<div class="s">${esc(s)}</div>`:""}</div>`;
+const msg = (t,c) => `<div class="${c==="note"?"note":"warn"+(c==="bad"?" bad":"")}">${t}</div>`;
+
+// ===== form =====
+const num = (k,label,hint,{unit="£",step=1,min=0}={}) => `<label class="field"><span class="lab">${label}</span><span class="pre${unit!=="£"?" r":""}">${unit?`<span>${unit}</span>`:""}<input type="number" data-k="${k}" step="${step}" ${min!==null?`min="${min}"`:""} value="${esc(getK(k))}"></span><span class="hint">${hint}</span></label>`;
+const txt = (k,label,hint) => `<label class="field"><span class="lab">${label}</span><input type="text" data-k="${k}" value="${esc(getK(k))}"><span class="hint">${hint}</span></label>`;
+const dat = (k,label,hint) => `<label class="field"><span class="lab">${label}</span><input type="date" data-k="${k}" value="${esc(getK(k))}" style="width:100%;padding:9px 10px;min-height:42px;background:var(--soft);border:1px solid var(--line);border-radius:7px;font-size:16px"><span class="hint">${hint}</span></label>`;
+const sel = (k,label,opts,hint) => `<label class="field"><span class="lab">${label}</span><select data-k="${k}">${opts.map(([v,l])=>`<option value="${v}" ${getK(k)===v?"selected":""}>${l}</option>`).join("")}</select><span class="hint">${hint}</span></label>`;
+
+function renderForm(){
+  const y = Y();
+  const emps = y.employments.map((e,i)=>`<div class="blk"><button type="button" class="x" data-rm="employments.${i}" aria-label="Remove employment">×</button>
+    ${txt(`employments.${i}.name`,"Employer","As on your P60 or P45.")}
+    <div class="row2">${num(`employments.${i}.pay`,"Pay","P60 taxable pay, excluding any termination package.",{step:100})}${num(`employments.${i}.tax`,"UK tax deducted","PAYE tax on the P60.",{step:10})}</div>
+    ${num(`employments.${i}.benefits`,"Taxable benefits (P11D)","Cash equivalent, if any.",{step:10})}
+    <div class="row2">${num(`employments.${i}.termTotal`,"Termination package","Genuine redundancy / compensation, whole amount.",{step:100})}${num(`employments.${i}.termExempt`,"Employer treated as exempt","Usually up to £30,000.",{step:100})}</div></div>`).join("");
+  const fx = y.foreign.map((f,i)=>`<div class="blk"><button type="button" class="x" data-rm="foreign.${i}" aria-label="Remove foreign source">×</button>
+    <div class="row2">${txt(`foreign.${i}.country`,"Country","Where it arises.")}${sel(`foreign.${i}.type`,"Type",[["interest","Interest"],["dividends","Dividends"],["other","Other"]],"Sets the UK income type.")}</div>
+    <div class="row2">${num(`foreign.${i}.amount`,"Gross amount","In the foreign currency.",{unit:"",step:1})}${num(`foreign.${i}.foreignTax`,"Foreign tax paid","Same currency.",{unit:"",step:1})}</div>
+    <div class="row2">${num(`foreign.${i}.rate`,"Exchange rate","Currency units per £1.",{unit:"",step:0.0001})}${sel(`foreign.${i}.rateType`,"Rate used",[["hmrc","HMRC average for the year"],["actual","Actual rate"]],"Shown in the exchange note.")}</div>
+    ${num(`foreign.${i}.treatyPct`,"Treaty maximum rate","Blank = no treaty cap (e.g. 15% for UK–India interest).",{unit:"%",step:0.5,min:null})}</div>`).join("");
+  const gains = y.gains.map((g,i)=>`<div class="blk"><button type="button" class="x" data-rm="gains.${i}" aria-label="Remove disposal">×</button>
+    <div class="row2">${txt(`gains.${i}.name`,"Asset","A label for this disposal.")}${sel(`gains.${i}.type`,"Asset type",[["residential","Residential property"],["other","Other assets"]],"Sets the CGT rates.")}</div>
+    ${dat(`gains.${i}.date`,"Disposal date","Decides the rate in 2024/25.")}
+    <div class="toggle"><div><b>Foreign asset</b><small>Enter foreign amounts and the rate on each date.</small></div><input type="checkbox" data-k="gains.${i}.foreign" ${g.foreign?"checked":""} aria-label="Foreign asset"></div>
+    ${g.foreign?`<div class="row2">${num(`gains.${i}.purchaseRate`,"Rate at purchase","Units per £1.",{unit:"",step:0.0001})}${num(`gains.${i}.saleRate`,"Rate at sale","Units per £1.",{unit:"",step:0.0001})}</div>`:""}
+    <div class="row2">${num(`gains.${i}.proceeds`,"Proceeds","Sale price.",{unit:g.foreign?"":"£",step:100})}${num(`gains.${i}.cost`,"Purchase cost","Price paid.",{unit:g.foreign?"":"£",step:100})}</div>
+    <div class="row2">${num(`gains.${i}.buyCosts`,"Purchase costs","Legal, stamp duty, registration.",{unit:g.foreign?"":"£",step:10})}${num(`gains.${i}.sellCosts`,"Sale costs","Agent, legal.",{unit:g.foreign?"":"£",step:10})}</div>
+    <div class="row2">${num(`gains.${i}.improvements`,"Capital improvements","Still reflected at sale; not repairs.",{unit:g.foreign?"":"£",step:10})}${num(`gains.${i}.foreignTax`,"Foreign tax on the gain","Claimable as a credit.",{unit:g.foreign?"":"£",step:10})}</div></div>`).join("");
+  $("form").innerHTML = `
+  <section class="panel"><h2>Employment</h2>${emps}<button type="button" class="btn addbtn" data-add="employments">+ Add employer</button></section>
+  <section class="panel"><h2>UK savings and dividends</h2>
+    <div class="row2">${num("ukInterest","UK interest (gross)","Bank and building society.",{step:10})}${num("ukInterestTax","Tax deducted","On UK interest, if any.",{step:1})}</div>
+    ${num("ukDividends","UK dividends","From UK companies and funds.",{step:10})}</section>
+  <section class="panel"><h2>Foreign income</h2>${fx||'<p class="hint">None added.</p>'}<button type="button" class="btn addbtn" data-add="foreign">+ Add foreign source</button></section>
+  <section class="panel"><h2>Reliefs</h2>
+    <div class="row2">${num("giftAid","Gift Aid donations","Net amount you paid.",{step:10})}${num("rasNet","Personal pension / SIPP","Relief at source, net paid.",{step:10})}</div>
+    ${num("salSac","Salary sacrifice / net pay contributions","For information only — already reflected in P60 pay.",{step:10})}</section>
+  <section class="panel"><h2>Capital gains</h2>${gains||'<p class="hint">None added.</p>'}<button type="button" class="btn addbtn" data-add="gains">+ Add disposal</button></section>
+  <section class="panel"><h2>Compliance</h2>
+    <div class="row2">${dat("dueDate","Filing due date","Online: 31 January after the year.")}${dat("filedDate","Actual filing date","Blank = not filed yet (uses today).")}</div>
+    <div class="row2">${dat("paidDate","Balancing payment date","Blank = unpaid.")}${num("baseRate","Bank of England Base Rate","For late-payment interest.",{unit:"%",step:0.05})}</div>
+    ${num("lastYearLiability","Last year's SA liability","For the payments-on-account test.",{step:10})}
+    ${sel("status","Status",[["Not started","Not started"],["Drafted","Drafted"],["Filed","Filed"],["Paid","Paid"]],"Shown in the all-years strip.")}</section>`;
+}
+function syncYearTabs(){
+  $("years").innerHTML = YEARS.map(y=>`<button type="button" data-y="${y}" aria-pressed="${y===S.active}">${y}</button>`).join("");
+}
+
+// ===== results =====
+function hasData(y){ const r = calcSA(y); return r.totals.total>0 || (y.gains||[]).length>0 || y.status!=="Not started"; }
+function render(){
+  const y = Y(), r = calcSA(y), T = r.totals, msgs=[];
+  const bal = r.balancing;
+  $("stats").innerHTML = [
+    card("Total income", gbp0(T.total + T.termTotal - T.termTaxable), T.termTotal?`incl. ${gbp0(T.termTotal)} termination package`:""),
+    card("Liability", gbp(r.liability), `income tax ${gbp0(r.incomeTaxDue)} + CGT ${gbp0(r.cg.tax - r.cgtCredit)}`),
+    card("Tax paid", gbp(r.paid), `${pct(r.paidShare,1)} of liability at source`),
+    card(bal>=0?"Balancing payment":"Refund due", gbp(Math.abs(bal)), bal>=0?`due ${fmtDate(r.due)}`:"from HMRC","lead"),
+    card("Payments on account", r.poaNeeded?gbp(r.poaEach)+" × 2":"Not needed", r.poaNeeded?`${fmtDate(D(r.dates.due))} and ${fmtDate(D(r.dates.poa2))}`:(r.saLiab<SA.poaThreshold?"SA liability under £1,000":"80%+ paid at source")),
+    card("Penalties to date", gbp(r.penalties), r.monthsLate>=0?`return ${r.monthsLate} months late`:"none so far"),
+    card("Interest to date", gbp(r.interest), `Base Rate ${y.baseRate}% + 4%`)
+  ].join("");
+  if (r.higherRateRelief>0) msgs.push(msg(`Higher-rate relief on Gift Aid and pension contributions (through the extended basic-rate band): <b>${gbp(r.higherRateRelief)}</b>. Your provider and charities already added the 20% basic rate.`,"note"));
+  y.employments.forEach(e=>{ if ((e.termExempt||0) > TERMINATION_EXEMPT) msgs.push(msg(`${esc(e.name||"An employer")} treated ${gbp0(e.termExempt)} as exempt, more than the £30,000 limit; the excess is taxed here.`,"warn")); });
+  if (y.salSac>0) msgs.push(msg(`Salary sacrifice / net-pay contributions of ${gbp0(y.salSac)} are already reflected in your P60 pay, so they don't change this calculation.`,"note"));
+  const anyGain = (y.gains||[]).some(g=>g.type==="residential" && gainOf(g).gain>0);
+  if (anyGain) msgs.push(msg(`A UK residential property gain must also be reported and paid within 60 days of completion, through HMRC's property account; that payment counts against this liability.`,"warn"));
+  const totalProceeds = (y.gains||[]).reduce((a,g)=>a+gainOf(g).proceeds,0);
+  if ((y.gains||[]).length && (r.cg.net > TAX_YEARS[y.year].aea || totalProceeds > 4*TAX_YEARS[y.year].aea)) msgs.push(msg(`Gains must go on the return (gains above the ${gbp0(TAX_YEARS[y.year].aea)} AEA or proceeds above ${gbp0(4*TAX_YEARS[y.year].aea)}).`,"note"));
+  if (y.lastYearLiability >= SA.poaThreshold) msgs.push(msg(`Last year's SA liability of ${gbp0(y.lastYearLiability)} means payments on account of ${gbp(y.lastYearLiability/2)} each were due for ${y.year} (31 Jan and 31 Jul) unless over 80% of your tax was collected at source; they reduce this balancing payment if you paid them.`,"note"));
+  $("msgs").innerHTML = msgs.join("");
+
+  // computation table
+  const it = r.it; let rows = `<tr class="grp"><td colspan="4">Total income ${gbp(it.total)} · personal allowance ${gbp(it.pa)}${it.pa<TAX_YEARS[y.year].pa?" (tapered)":""} · taxable ${gbp(it.taxable)}${T.ext?` · basic band extended by ${gbp(T.ext)}`:""}</td></tr>`;
+  let grp="";
+  it.rows.forEach(x=>{ if (x.group!==grp){ grp=x.group; rows+=`<tr class="grp"><td colspan="4">${esc(grp)}</td></tr>`; } rows+=`<tr><td>${esc(x.band)}</td><td class="n">${gbp(x.amount)}</td><td class="n">${pct(x.rate,2)}</td><td class="n">${gbp(x.tax)}</td></tr>`; });
+  rows += `<tr class="tot"><td>Income tax</td><td></td><td></td><td class="n">${gbp(it.tax)}</td></tr>`;
+  if (r.ftcrTotal) rows += `<tr><td>Less Foreign Tax Credit Relief</td><td></td><td></td><td class="n">−${gbp(r.ftcrTotal)}</td></tr>`;
+  if (r.cg.tax) rows += `<tr><td>Capital Gains Tax</td><td></td><td></td><td class="n">${gbp(r.cg.tax)}</td></tr>`;
+  if (r.cgtCredit) rows += `<tr><td>Less foreign tax credit on gains</td><td></td><td></td><td class="n">−${gbp(r.cgtCredit)}</td></tr>`;
+  rows += `<tr class="tot"><td>Total liability</td><td></td><td></td><td class="n">${gbp(r.liability)}</td></tr>`;
+  rows += `<tr><td>Less tax paid (PAYE and tax deducted)</td><td></td><td></td><td class="n">−${gbp(r.paid)}</td></tr>`;
+  rows += `<tr class="tot"><td>${bal>=0?"Balancing payment due":"Refund due"}</td><td></td><td></td><td class="n">${gbp(Math.abs(bal))}</td></tr>`;
+  $("comp").innerHTML = rows;
+
+  // FTCR
+  $("ftcrPanel").classList.toggle("hide", !r.ftcr.length);
+  $("ftcr").innerHTML = r.ftcr.map(f=>`<tr><td>${esc(f.country||"Foreign")} ${esc(f.type)}</td><td class="n">${gbp(f.gbp)}</td><td class="n">${gbp(f.taxGbp)}</td><td class="n">${isFinite(f.treaty)?gbp(f.treaty):"none"}</td><td class="n">${gbp(f.ukTax)}</td><td class="n">${gbp(f.credit)}</td></tr>`).join("");
+  $("fxNote").innerHTML = r.foreign.length ? "Exchange rates: " + r.foreign.map(f=>`${esc(f.country||"foreign")} ${esc(f.type)} ${(f.amount||0).toLocaleString("en-GB")} ÷ ${f.rate||1} (${f.rateType==="actual"?"actual rate":"HMRC average"}) = ${gbp(f.gbp)}`).join("; ") + ". Credit is the lowest of foreign tax, the treaty cap and the UK tax on that income." : "";
+
+  // CGT
+  $("cgtPanel").classList.toggle("hide", !(y.gains||[]).length);
+  const it2 = r.cg.items;
+  $("cgt").innerHTML = (y.gains||[]).map((g,idx)=>{ const gi=gainOf(g), item=it2.find(i=>i.g===g)||{aea:0,basic:0,higher:0,tax:0}; const rates=cgtRates(y.year,g);
+    return `<tr><td>${esc(g.name||"Disposal "+(idx+1))}<br><span class="hint">${g.type==="residential"?"Residential":"Other"} · ${pct(rates[0],0)} / ${pct(rates[1],0)}${g.foreign?" · foreign":""}</span></td><td class="n">${gbp(gi.proceeds)}</td><td class="n">${gbp(gi.cost+gi.costs+gi.improvements)}</td><td class="n">${gbp(gi.gain)}</td><td class="n">${gbp(item.aea||0)}</td><td class="n">${gbp(item.basic||0)}</td><td class="n">${gbp(item.higher||0)}</td><td class="n">${gbp(item.tax||0)}</td></tr>`; }).join("") +
+    `<tr class="tot"><td>Total</td><td></td><td></td><td class="n">${gbp(r.cg.net)}</td><td class="n">${gbp(r.cg.aeaUsed)}</td><td></td><td></td><td class="n">${gbp(r.cg.tax)}</td></tr>`;
+  $("cgtNote").textContent = `Annual exempt amount ${gbp0(TAX_YEARS[y.year].aea)}. Basic-rate band left after income: ${gbp0(Math.max(0, it.basicTop - it.taxable))}.` + (r.cgtCredit?` Foreign tax credit on gains: ${gbp(r.cgtCredit)}.`:"");
+
+  // penalties
+  const pl = [...r.pen, ...r.payPen];
+  $("penalties").innerHTML = `<p class="hint" style="font-size:13px;margin-top:0">Due ${fmtDate(r.due)} · ${y.filedDate?`filed ${fmtDate(r.filed)}`:`not filed yet (as of today, ${fmtDate(r.filed)})`} · balancing ${y.paidDate?`paid ${fmtDate(D(y.paidDate))}`:"unpaid"}.</p>` +
+    (pl.length || r.interest>0 ? `<div class="scroll"><table><tbody>${pl.map(p=>`<tr><td>${esc(p[0])}</td><td class="n">${gbp(p[1])}</td></tr>`).join("")}${r.interest>0?`<tr><td>Late-payment interest (${y.baseRate}% + 4%, +2.5% before 6 April 2025), simple daily</td><td class="n">${gbp(r.interest)}</td></tr>`:""}<tr class="tot"><td>Total</td><td class="n">${gbp(r.penalties + r.interest)}</td></tr></tbody></table></div>` : `<p>No penalties or interest${r.saLiab>0?" if filed and paid by the due date":""}.</p>`);
+
+  // supplementary pages
+  const pages = [`<div><b>SA100</b> Main return — always. Total liability ${gbp(r.liability)}; tax already paid ${gbp(r.paid)}. UK interest: box 1 taxed ${gbp0(y.ukInterestTax>0?y.ukInterest:0)}, box 2 untaxed ${gbp0(y.ukInterestTax>0?0:y.ukInterest)}; UK dividends box 4 ${gbp0(y.ukDividends)}${y.rasNet?`; pension (relief at source) TR4 box 1 ${gbp0(y.rasNet*1.25)} gross`:""}${y.giftAid?`; Gift Aid TR4 box 5 ${gbp0(y.giftAid)}`:""}.</div>`];
+  y.employments.forEach(e=>{ if (e.pay||e.tax||e.benefits) pages.push(`<div><b>SA102</b> ${esc(e.name||"Employment")}: box 1 pay ${gbp0(e.pay)}, box 2 tax ${gbp0(e.tax)}${e.benefits?`, benefits (P11D) ${gbp0(e.benefits)}`:""}.</div>`); });
+  if (T.termTotal>0 || r.higherRateRelief>0) pages.push(`<div><b>SA101</b> ${T.termTotal?`Termination payment ${gbp0(T.termTotal)}: £30,000 exempt, ${gbp0(T.termTaxable)} taxable as top slice. `:""}${r.higherRateRelief>0?`Higher-rate relief on relief-at-source contributions ${gbp(r.higherRateRelief)}.`:""}</div>`);
+  if (r.ftcr.length) pages.push(`<div><b>SA106</b> Foreign income ${gbp0(r.foreign.reduce((a,f)=>a+f.gbp,0))}; foreign tax ${gbp0(r.foreign.reduce((a,f)=>a+f.taxGbp,0))}; FTCR claimed ${gbp(r.ftcrTotal)}.</div>`);
+  if ((y.gains||[]).length) pages.push(`<div><b>SA108</b> ${y.gains.length} disposal(s): proceeds ${gbp0(totalProceeds)}, net gains ${gbp0(r.cg.net)}, CGT ${gbp(r.cg.tax)}${r.cgtCredit?`, foreign tax credit ${gbp(r.cgtCredit)}`:""}.</div>`);
+  $("pages").innerHTML = pages.join("");
+
+  // strip
+  const saved = YEARS.filter(k=>hasData(S.years[k]));
+  $("stripPanel").classList.toggle("hide", saved.length < 1);
+  let tl=0,tp=0,tb=0;
+  $("strip").innerHTML = saved.map(k=>{ const rr=calcSA(S.years[k]); tl+=rr.liability; tp+=rr.paid; tb+=rr.balancing;
+    return `<tr><td>${k===S.active?"<b>"+k+"</b>":k}</td><td class="n">${gbp0(rr.liability)}</td><td class="n">${gbp0(rr.paid)}</td><td class="n">${gbp0(rr.balancing)}</td><td><select data-status="${k}" aria-label="Status ${k}">${["Not started","Drafted","Filed","Paid"].map(s=>`<option ${S.years[k].status===s?"selected":""}>${s}</option>`).join("")}</select></td><td>${fmtDate(rr.due)}</td></tr>`; }).join("") +
+    (saved.length>1?`<tr class="tot"><td>Total</td><td class="n">${gbp0(tl)}</td><td class="n">${gbp0(tp)}</td><td class="n">${gbp0(tb)}</td><td></td><td></td></tr>`:"");
+
+  renderChecklist();
+  save();
+}
+
+// ===== checklist =====
+const ID_DOCS = ["UTR (Unique Taxpayer Reference)","National Insurance number","Government Gateway login","HMRC letters: notice to file, penalty notices, SA statements"];
+const YEAR_DOCS = ["P60 from each employer","P45 if you left a job","Final payslip (redundancy breakdown)","P11D for benefits","Pension contribution statements","UK bank and building-society interest","Dividend vouchers / broker tax certificates","Foreign bank statements (interest and tax deducted)","Foreign tax returns (foreign tax paid)","Property sale: sale and purchase deeds","Property sale: completion statements","Property sale: stamp duty and registration receipts","Invoices for capital improvements","Gift Aid records"];
+function renderChecklist(){
+  S.checks = S.checks || {}; const id = S.checks.id || {}, yr = (S.checks[S.active] || {});
+  $("chkId").innerHTML = ID_DOCS.map((d,i)=>`<label><input type="checkbox" data-chk="id.${i}" ${id[i]?"checked":""}>${esc(d)}</label>`).join("");
+  $("chkYearTitle").textContent = `For ${S.active}`;
+  $("chkYear").innerHTML = YEAR_DOCS.map((d,i)=>`<label><input type="checkbox" data-chk="${S.active}.${i}" ${yr[i]?"checked":""}>${esc(d)}</label>`).join("");
+}
+
+// ===== events =====
+function full(){ syncYearTabs(); renderForm(); render(); }
+document.addEventListener("input", e => {
+  const el = e.target, k = el.dataset && el.dataset.k; if (!k) return;
+  let v = el.type==="checkbox" ? el.checked : el.type==="number" ? (el.value===""? (k.endsWith("treatyPct")?"":0) : parseFloat(el.value)) : el.value;
+  setK(k, v);
+  if (el.type==="checkbox" && /^gains\.\d+\.foreign$/.test(k)) { const g=getK(k.replace(/\.foreign$/,"")); if (v){ g.purchaseRate=g.purchaseRate||1; g.saleRate=g.saleRate||1; } renderForm(); }
+  render();
+});
+document.addEventListener("change", e => {
+  const el = e.target;
+  if (el.dataset && el.dataset.status){ S.years[el.dataset.status].status = el.value; if (el.dataset.status===S.active) renderForm(); render(); }
+  if (el.dataset && el.dataset.chk){ const [a,b] = [el.dataset.chk.slice(0, el.dataset.chk.lastIndexOf(".")), el.dataset.chk.slice(el.dataset.chk.lastIndexOf(".")+1)]; S.checks[a] = S.checks[a] || {}; S.checks[a][b] = el.checked; save(); }
+});
+document.addEventListener("click", e => {
+  const add = e.target.closest("[data-add]"), rm = e.target.closest("[data-rm]"), yb = e.target.closest("[data-y]");
+  if (add){ const list = Y()[add.dataset.add];
+    list.push(add.dataset.add==="employments" ? blankEmp() : add.dataset.add==="foreign" ? {country:"",type:"interest",amount:0,foreignTax:0,rate:1,rateType:"hmrc",treatyPct:""} :
+      {name:"",type:"residential",date:Y().year.slice(0,4)+"-10-01",foreign:false,proceeds:0,cost:0,buyCosts:0,sellCosts:0,improvements:0,foreignTax:0});
+    renderForm(); render(); }
+  if (rm){ const [list, i] = rm.dataset.rm.split("."); Y()[list].splice(+i,1); renderForm(); render(); }
+  if (yb){ S.active = yb.dataset.y; full(); }
+});
+$("reset").onclick = () => { S.years[S.active] = blankYear(S.active); full(); };
+$("example").onclick = () => { S.active = "2023/24"; S.years["2023/24"] = {...blankYear("2023/24"), employments:[{name:"Example employer", pay:137000, tax:44000, benefits:0, termTotal:0, termExempt:0}],
+  foreign:[{country:"India", type:"interest", amount:2000, foreignTax:600, rate:1, rateType:"hmrc", treatyPct:15}], filedDate:"2025-01-20", paidDate:"2025-01-20", status:"Paid"}; full(); };
+
+// ===== spec test cases =====
+function runTests(){
+  const today = D("2026-11-28"), eq=(a,b)=>Math.abs(a-b)<0.006;
+  const A = calcSA({year:"2023/24",employments:[{pay:137000,tax:44000}],foreign:[{country:"India",type:"interest",amount:2000,rate:1,foreignTax:600,treatyPct:15}],baseRate:4,filedDate:"2025-01-20",paidDate:"2025-01-20"}, today);
+  const B = calcSA({year:"2025/26",employments:[{pay:40000}],ukInterest:3000}, today);
+  const C1 = calcSA({year:"2024/25",employments:[{pay:137000}],gains:[{type:"residential",date:"2024-12-01",proceeds:20000,cost:0}]}, today);
+  const C2 = calcSA({year:"2023/24",employments:[{pay:137000}],gains:[{type:"residential",date:"2023-12-01",proceeds:20000,cost:0}]}, today);
+  const D0 = calcSA({year:"2026/27",employments:[{pay:137000}]}, today), D1 = calcSA({year:"2026/27",employments:[{pay:137000,termTotal:50000}]}, today);
+  const E = calcSA({year:"2023/24",employments:[{pay:137000,tax:44000}],foreign:[{country:"India",type:"interest",amount:2000,rate:1,foreignTax:600,treatyPct:15}],baseRate:4,filedDate:"2026-09-01",paidDate:""}, today);
+  const nsA = A.it.rows.filter(r=>r.group.startsWith("Pay")).reduce((a,r)=>a+r.tax,0), svA = A.it.rows.filter(r=>r.group.startsWith("Sav")).reduce((a,r)=>a+r.tax,0);
+  const fileE = E.pen.reduce((a,p)=>a+p[1],0), payE = E.payPen.reduce((a,p)=>a+p[1],0);
+  const T = [
+    ["A · PA, non-savings, savings tax","PA £0 · £47,853 · £900",`PA ${gbp0(A.it.pa)} · ${gbp(nsA)} · ${gbp(svA)}`, A.it.pa===0&&eq(nsA,47853)&&eq(svA,900)],
+    ["A · FTCR","£300",gbp(A.ftcrTotal),eq(A.ftcrTotal,300)],
+    ["A · liability, balancing","£48,453 · £4,453",`${gbp(A.liability)} · ${gbp(A.balancing)}`,eq(A.liability,48453)&&eq(A.balancing,4453)],
+    ["A · payments on account","90.8% paid at source → none",`${pct(A.paidShare,1)} → ${A.poaNeeded?"required":"none"}`, !A.poaNeeded&&pct(A.paidShare,1)==="90.8%"],
+    ["B · basic-rate with savings","£5,886",gbp(B.it.tax),eq(B.it.tax,5886)],
+    ["C · 2024/25 residential gain £20,000","£4,080",gbp(C1.cg.tax),eq(C1.cg.tax,4080)],
+    ["C · 2023/24 residential gain £20,000","£3,920",gbp(C2.cg.tax),eq(C2.cg.tax,3920)],
+    ["D · £50,000 redundancy, £20,000 top slice","£9,000",gbp(D1.it.tax-D0.it.tax),eq(D1.it.tax-D0.it.tax,9000)],
+    ["E · late filing (19 months)","£1,600",`${gbp(fileE)} (${E.monthsLate} months)`,eq(fileE,1600)&&E.monthsLate===19],
+    ["E · late payment","£667.95",gbp(payE),eq(payE,667.95)],
+    ["E · interest at Base Rate + 4%","plus interest",`${gbp(E.interest)} to 28 Nov 2026 at 4% base`, E.interest>0]
+  ];
+  $("testBody").innerHTML = T.map(([c,e,g,ok])=>`<tr><td>${c}</td><td>${e}</td><td>${g}</td><td class="${ok?"ok":"no"}">${ok?"✓ match":"✗ differs"}</td></tr>`).join("");
+  return T;
+}
+window.__tests = runTests;
+full();
+runTests();
+}
+</script>
+</body>
+</html>

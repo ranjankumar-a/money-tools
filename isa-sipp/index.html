@@ -1,0 +1,548 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ISA &amp; SIPP projection</title>
+<style>
+/* VOICE: calm, exact money tool — a dealing-desk screen at night.
+   IDEA: a fund factsheet that recalculates as you edit it.
+   PICTURE: the growth chart, large, with the Phase 2 years shaded.
+   COLOUR and TYPE: dark slate ground (spec asks for dark), one blue for nominal, grey dashed for real, amber for warnings; Inter + JetBrains Mono for figures.
+   LAYOUT: inputs and fund mix on the left, results on the right; one column below 900px. */
+:root{color-scheme:dark;--bg:#0d1117;--panel:#151b23;--soft:#1c232d;--line:#2a3340;--ink:#e8edf3;--muted:#93a0b0;--dim:#64707f;--acc:#5b9dff;--accSoft:rgba(91,157,255,.14);--good:#4fd18b;--warn:#f0b955;--bad:#ef6b6b;--sans:Inter,-apple-system,"Segoe UI",Roboto,sans-serif;--mono:"JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 var(--sans);overflow-x:clip}
+button,input,select{font:inherit;color:inherit}
+header{border-bottom:1px solid var(--line);background:var(--panel);position:sticky;top:0;z-index:5}
+.top{max-width:1320px;margin:0 auto;padding:12px max(2vw,14px);display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between}
+h1{font-size:19px;margin:0;font-weight:650;letter-spacing:-.01em}
+h1 small{color:var(--muted);font-weight:500;font-size:13px;margin-left:8px}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:9px;overflow:hidden;background:var(--soft)}
+.seg button{border:0;background:none;padding:9px 18px;min-height:40px;cursor:pointer;color:var(--muted);font-weight:600}
+.seg button[aria-pressed=true]{background:var(--acc);color:#06101f}
+.btn{background:var(--soft);border:1px solid var(--line);border-radius:8px;padding:8px 14px;min-height:40px;cursor:pointer}
+.btn:hover{border-color:var(--acc)}
+:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.layout{max-width:1320px;margin:0 auto;padding:18px max(2vw,14px) 40px;display:grid;grid-template-columns:minmax(0,370px) minmax(0,1fr);gap:18px;align-items:start}
+@media(max-width:900px){.layout{grid-template-columns:minmax(0,1fr)}}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px 16px 18px;margin-bottom:18px}
+.panel h2{font-size:14px;margin:0 0 12px;font-weight:650}
+.panel h3{font-size:13px;margin:16px 0 8px;font-weight:650;color:var(--muted)}
+.field{display:block;margin-bottom:13px}
+.lab{display:flex;justify-content:space-between;gap:8px;font-size:13px;font-weight:550;margin-bottom:5px}
+.lab output{font-family:var(--mono);color:var(--acc)}
+.hint{display:block;font-size:12px;color:var(--dim);margin-top:4px}
+.row2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+.pre{position:relative}
+.pre span{position:absolute;left:10px;top:50%;transform:translateY(-50%);color:var(--muted);font-size:14px;pointer-events:none}
+.pre input[type=number]{padding-left:26px}
+input[type=number],select{width:100%;padding:9px 10px;min-height:42px;background:var(--soft);border:1px solid var(--line);border-radius:7px;font-family:var(--mono);font-size:16px}
+select{font-family:var(--sans);font-size:15px}
+input[type=range]{width:100%;accent-color:var(--acc);height:28px}
+.toggle{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 12px;background:var(--soft);border:1px solid var(--line);border-radius:8px;margin-bottom:10px}
+.toggle b{font-size:13px}.toggle small{display:block;color:var(--dim);font-size:12px}
+.toggle input{width:20px;height:20px;accent-color:var(--acc)}
+.box{padding:12px;border:1px dashed var(--line);border-radius:8px;margin-bottom:12px}
+.presets{display:grid;gap:7px}
+.preset{text-align:left;padding:9px 11px;background:var(--soft);border:1px solid var(--line);border-radius:8px;cursor:pointer;min-height:44px}
+.preset[aria-pressed=true]{border-color:var(--acc);background:var(--accSoft)}
+.preset b{display:flex;justify-content:space-between;font-size:13px}
+.preset b span{font-family:var(--mono);color:var(--good)}
+.preset small{color:var(--muted);font-size:12px}
+.mixhead{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px}
+.badge{font-family:var(--mono);font-size:12px;padding:2px 9px;border-radius:20px;border:1px solid var(--line);color:var(--muted)}
+.badge.ok{color:var(--good);border-color:var(--good)}.badge.err{color:var(--bad);border-color:var(--bad)}
+.mixsum{font-size:12px;color:var(--muted);margin-bottom:10px;font-family:var(--mono)}
+.fund{background:var(--soft);border:1px solid var(--line);border-radius:8px;padding:9px 11px;margin-bottom:7px}
+.fund .t{display:flex;justify-content:space-between;gap:8px;align-items:flex-start}
+.fund .n{font-weight:600;font-size:13px;line-height:1.3}
+.fund .m{font-size:12px;color:var(--muted);font-family:var(--mono)}
+.fund .w{display:grid;grid-template-columns:minmax(0,1fr) 64px 32px;gap:6px;align-items:center;margin-top:6px}
+.fund .w input[type=number]{padding:5px 6px;min-height:34px;text-align:right;font-size:14px}
+.x{background:none;border:0;color:var(--dim);font-size:20px;cursor:pointer;min-height:34px;border-radius:6px}
+.x:hover{color:var(--bad);background:var(--bg)}
+.phasetabs{margin-bottom:10px}
+.add{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px;margin:10px 0}
+details.custom{margin-top:6px;font-size:13px}
+details.custom summary{cursor:pointer;color:var(--muted);padding:6px 0}
+.cgrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-top:6px}
+.cgrid label{font-size:12px;color:var(--muted)}
+.cgrid .full{grid-column:1/-1}
+.cgrid input[type=text]{width:100%;padding:9px 10px;min-height:42px;background:var(--soft);border:1px solid var(--line);border-radius:7px;font-size:16px}
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-bottom:14px}.stat.lead{grid-column:span 2}.stat.lead .v{font-size:clamp(26px,3.2vw,38px)}@media(max-width:640px){.stats{grid-template-columns:repeat(2,minmax(0,1fr))}.stat.lead{grid-column:1/-1}}
+.stat{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:13px 15px}
+.stat .k{font-size:12px;color:var(--muted)}
+.stat .v{font-family:var(--mono);font-size:clamp(19px,1.9vw,24px);font-weight:600;white-space:nowrap;letter-spacing:-.02em;overflow:hidden;text-overflow:ellipsis}
+.stat .s{font-size:12px;color:var(--muted)}
+.stat.lead .v{color:var(--acc)}
+.warns{display:grid;gap:8px;margin-bottom:14px}
+.warn{border-left:3px solid var(--warn);background:rgba(240,185,85,.08);padding:9px 12px;border-radius:0 8px 8px 0;font-size:14px}
+.warn.bad{border-color:var(--bad);background:rgba(239,107,107,.08)}
+.note{border-left:3px solid var(--acc);background:var(--accSoft);padding:9px 12px;border-radius:0 8px 8px 0;font-size:14px}
+.fig{position:relative;height:320px}
+.fig svg{position:absolute;inset:0;width:100%;height:100%}
+.legend{display:flex;flex-wrap:wrap;gap:16px;font-size:12px;color:var(--muted);margin-bottom:8px}
+.legend i{display:inline-block;width:18px;height:3px;vertical-align:middle;margin-right:6px;background:var(--acc)}
+.legend i.r{background:repeating-linear-gradient(90deg,var(--muted) 0 5px,transparent 5px 8px)}
+.legend i.p{height:10px;background:rgba(240,185,85,.18);border:1px solid rgba(240,185,85,.5)}
+.tip{position:absolute;pointer-events:none;background:#0a0e14;border:1px solid var(--line);border-radius:8px;padding:7px 10px;font-size:12px;font-family:var(--mono);white-space:nowrap;display:none;z-index:2}
+.tfc{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}
+.tfc div{background:var(--soft);border-radius:8px;padding:10px 12px}
+.tfc .v{font-family:var(--mono);font-size:19px;font-weight:600;white-space:nowrap}
+.tfc .k{font-size:12px;color:var(--muted)}
+.scroll{overflow-x:auto;max-height:420px;overflow-y:auto;border:1px solid var(--line);border-radius:8px}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th{position:sticky;top:0;background:var(--soft);text-align:left;font-size:12px;color:var(--muted);font-weight:600;padding:9px 10px;border-bottom:1px solid var(--line);white-space:nowrap}
+td{padding:7px 10px;border-bottom:1px solid var(--line);font-family:var(--mono);white-space:nowrap}
+td.n,th.n{text-align:right}
+tr.p2 td{background:rgba(240,185,85,.06)}
+tr:last-child td{border-bottom:0}
+ul.how{margin:0;padding-left:18px;color:var(--muted);font-size:14px}
+details.tests summary{cursor:pointer;font-weight:650;font-size:14px;min-height:30px}
+.tests td.ok{color:var(--good)}.tests td.no{color:var(--bad)}
+.tests td{white-space:normal}
+footer{max-width:1320px;margin:0 auto;padding:0 max(2vw,14px) 36px;color:var(--dim);font-size:12px}
+.hide{display:none!important}
+@media(max-width:520px){.top{gap:8px}h1 small{display:block;margin:0}.fig{height:260px}}
+@media(prefers-reduced-motion:no-preference){.stat .v{transition:color .2s}}
+</style>
+</head>
+<body>
+<header>
+  <div class="top">
+    <h1>ISA &amp; SIPP projection <small id="subtitle">Stocks &amp; Shares ISA</small></h1>
+    <div style="display:flex;gap:10px;flex-wrap:wrap">
+      <div class="seg" role="group" aria-label="Wrapper">
+        <button type="button" id="wIsa" aria-pressed="true">ISA</button>
+        <button type="button" id="wSipp" aria-pressed="false">SIPP</button>
+      </div>
+      <button type="button" class="btn" id="reset">Reset to defaults</button>
+    </div>
+  </div>
+</header>
+
+<main class="layout">
+  <aside>
+    <section class="panel">
+      <h2>Inputs</h2>
+      <label class="field"><span class="lab">Starting value</span>
+        <span class="pre"><span>£</span><input type="number" id="start" min="0" step="1000"></span>
+        <span class="hint">What the wrapper holds today.</span></label>
+
+      <label class="field" data-only="isa"><span class="lab">Annual contribution</span>
+        <span class="pre"><span>£</span><input type="number" id="contribYear" min="0" step="500"></span>
+        <span class="hint">Added at each year end. Capped at the £20,000 ISA allowance.</span></label>
+
+      <label class="field" data-only="sipp"><span class="lab">Monthly contribution (net)</span>
+        <span class="pre"><span>£</span><input type="number" id="contribMonth" min="0" step="50"></span>
+        <span class="hint">What you pay. The provider adds 25% basic-rate relief, so £80 becomes £100.</span></label>
+
+      <label class="field" data-only="isa"><span class="lab">Horizon (years)</span>
+        <input type="number" id="years" min="1" max="60" step="1">
+        <span class="hint">How many years to project.</span></label>
+
+      <div class="row2" data-only="sipp">
+        <label class="field"><span class="lab">Current age</span>
+          <input type="number" id="age" min="18" max="75" step="1">
+          <span class="hint">Your age today.</span></label>
+        <label class="field"><span class="lab">Access age</span>
+          <input type="number" id="accessAge" min="55" max="80" step="1">
+          <span class="hint">57 from 6 April 2028.</span></label>
+      </div>
+
+      <div class="row2">
+        <label class="field"><span class="lab">Inflation <output id="inflOut"></output></span>
+          <input type="range" id="inflation" min="0" max="8" step="0.1">
+          <span class="hint">For "today's money" values.</span></label>
+        <label class="field"><span class="lab">Platform fee</span>
+          <span class="pre"><span>£</span><input type="number" id="fee" min="0" step="10"></span>
+          <span class="hint">Flat £ a year, taken at year end. Set on one wrapper only if one fee covers both.</span></label>
+      </div>
+
+      <label class="field" data-only="sipp"><span class="lab">Your marginal tax rate</span>
+        <select id="marginal"><option value="20">20% basic</option><option value="40">40% higher</option><option value="45">45% additional</option><option value="60">60% (£100k–£125,140 taper zone)</option></select>
+        <span class="hint">Used for the extra relief you claim through Self Assessment.</span></label>
+
+      <div class="toggle"><div><b>Return override</b><small>Replace the blended fund return with one rate.</small></div><input type="checkbox" id="ovOn" aria-label="Return override on"></div>
+      <label class="field" id="ovBox"><span class="lab">Override return <output id="ovOut"></output></span>
+        <input type="range" id="ov" min="0" max="20" step="0.1">
+        <span class="hint">Slide 0–20% a year, net of charges, for stress-testing.</span></label>
+
+      <div data-only="sipp">
+        <div class="toggle"><div><b>Two-phase glidepath</b><small>Phase 1 portfolio for N years, then Phase 2.</small></div><input type="checkbox" id="tpOn" aria-label="Two-phase glidepath on"></div>
+        <div class="box" id="tpBox">
+          <label class="field"><span class="lab">Phase 1 years <output id="p1Out"></output></span>
+            <input type="range" id="p1Years" min="1" max="30" step="1">
+            <span class="hint">Phase 2 runs for the rest of the horizon.</span></label>
+          <label class="field"><span class="lab">Phase 1 preset</span><select id="p1Preset"></select>
+            <span class="hint">The growth portfolio. Choosing one resets the Phase 1 mix.</span></label>
+          <label class="field" style="margin-bottom:0"><span class="lab">Phase 2 preset</span><select id="p2Preset"></select>
+            <span class="hint">The de-risked portfolio for the final years.</span></label>
+        </div>
+      </div>
+
+      <div id="presetWrap">
+        <h3>Portfolio preset</h3>
+        <div class="presets" id="presets"></div>
+      </div>
+    </section>
+
+    <section class="panel">
+      <div class="mixhead"><h2 style="margin:0">Fund mix</h2><span class="badge" id="badge">100%</span></div>
+      <div class="seg phasetabs" id="phaseTabs" role="group" aria-label="Phase being edited">
+        <button type="button" data-ph="1" aria-pressed="true">Phase 1 mix</button>
+        <button type="button" data-ph="2" aria-pressed="false">Phase 2 mix</button>
+      </div>
+      <div class="mixsum" id="mixSum"></div>
+      <div id="mixList"></div>
+      <div class="add">
+        <select id="addSel" aria-label="Fund to add"></select>
+        <button type="button" class="btn" id="addBtn">Add</button>
+      </div>
+      <button type="button" class="btn" id="normBtn" style="width:100%">Normalise to 100%</button>
+      <details class="custom">
+        <summary>+ Add your own fund</summary>
+        <div class="cgrid">
+          <label class="full">Name<input type="text" id="cName" placeholder="Fund name"></label>
+          <label>10y return %<input type="number" id="cRet" step="0.1" value="8"></label>
+          <label>OCF %<input type="number" id="cOcf" step="0.01" value="0.2"></label>
+          <label>Risk 1–10<input type="number" id="cRisk" min="1" max="10" step="1" value="5"></label>
+          <button type="button" class="btn full" id="cAdd">Add custom fund</button>
+        </div>
+      </details>
+    </section>
+  </aside>
+
+  <section>
+    <div class="stats" id="stats"></div>
+    <div class="warns" id="warns"></div>
+
+    <section class="panel">
+      <h2>Projection, nominal vs today's money</h2>
+      <div class="legend"><span><i></i>Nominal</span><span><i class="r"></i>Real (today's £)</span><span id="lgP2"><i class="p"></i>Phase 2 years</span></div>
+      <div class="fig" id="fig"><svg id="chart" role="img" aria-label="Projected value by year"></svg><div class="tip" id="tip"></div></div>
+    </section>
+
+    <section class="panel" id="tfcPanel">
+      <h2>Tax-free cash at access</h2>
+      <div class="tfc" id="tfc"></div>
+      <p class="hint" style="font-size:13px;margin:10px 0 0">The rest of the pot is taxed as income when you withdraw it. Minimum access age is 57 from 6 April 2028.</p>
+    </section>
+
+    <section class="panel">
+      <h2>Year by year</h2>
+      <div class="scroll"><table><thead><tr><th id="thT">Year</th><th class="n">Return</th><th class="n">Contribution</th><th class="n">Nominal</th><th class="n">Real (today's £)</th></tr></thead><tbody id="tbody"></tbody></table></div>
+    </section>
+
+    <section class="panel">
+      <h2>How to run it</h2>
+      <ul class="how">
+        <li>Most platforms' regular investing services buy funds and ETFs monthly for free, so set up the contribution as a monthly direct debit.</li>
+        <li>Rebalance once a year, only when a fund is more than ±5 points off its target weight.</li>
+        <li>Fund returns are rolling 10-year annualised figures to late 2025. They are history, not a forecast.</li>
+      </ul>
+    </section>
+
+    <section class="panel tests">
+      <details class="tests"><summary>Spec test cases (live check)</summary>
+        <div class="scroll" style="margin-top:10px;max-height:none"><table><thead><tr><th>Case</th><th>Expected</th><th>This page</th><th></th></tr></thead><tbody id="testBody"></tbody></table></div>
+      </details>
+    </section>
+  </section>
+</main>
+<footer>Not financial or tax advice. Figures are estimates — check with a qualified adviser before acting. Rules apply to the <span id="ftYear"></span> tax year (England, Wales and Northern Ireland). Historical returns are not a reliable guide to future returns.</footer>
+
+<script>
+{
+// ===== TAX CONSTANTS (edit here for a new tax year) =====
+const TAX = {
+  taxYear: "2026/27",
+  isaAllowance: 20000,          // all ISA types combined, per tax year
+  basicRate: 0.20,              // relief at source rate
+  reliefGrossUp: 1.25,          // net × 1.25 = gross added to a SIPP
+  annualAllowance: 60000,       // pension AA (gross)
+  lumpSumAllowance: 268275,     // max tax-free cash across all pensions
+  taxFreeShare: 0.25,           // 25% of the pot
+  minPensionAge: 57, minPensionAgeFrom: "6 April 2028"
+};
+
+// ===== FUNDS: 10y return and OCF as decimals =====
+const BASE_FUNDS = [
+  ["swda","iShares Core MSCI World","SWDA",0.0020,0.110,5],
+  ["hsbc_allworld","HSBC FTSE All-World Index","GB00BMJJJF91",0.0013,0.105,5],
+  ["vg_global","Vanguard FTSE Global All Cap","GB00BD3RZ582",0.0023,0.100,5],
+  ["csp1","iShares Core S&P 500","CSP1",0.0007,0.130,6],
+  ["eqqq","Invesco EQQQ Nasdaq-100","EQQQ",0.0030,0.175,7],
+  ["lg_tech","L&G Global Technology Index","GB00B0CNH163",0.0032,0.180,7],
+  ["polar_tech","Polar Capital Global Technology","IE00B42W4J83",0.0112,0.175,7],
+  ["allianz_tech","Allianz Technology Trust","ATT",0.0080,0.140,7],
+  ["fundsmith","Fundsmith Equity","GB00B41YBW71",0.0094,0.125,6],
+  ["iwqu","iShares MSCI World Quality Factor","IWQU",0.0030,0.125,6],
+  ["mvol","iShares MSCI World Min Volatility","MVOL",0.0030,0.095,4],
+  ["jam","JPMorgan American IT","JAM",0.0033,0.145,6],
+  ["bg_american","Baillie Gifford American","GB0006061963",0.0051,0.145,9],
+  ["smt","Scottish Mortgage IT","SMT",0.0035,0.110,9],
+  ["monks","Monks Investment Trust","MNKS",0.0044,0.115,7],
+  ["rathbone","Rathbone Global Opportunities","GB00B7FQLN12",0.0075,0.115,6],
+  ["fidelity_em","Fidelity Index Emerging Markets","GB00BHZK8D21",0.0020,0.050,6],
+  ["cty","City of London IT","CTY",0.0037,0.065,5],
+  ["cgt","Capital Gearing Trust","CGT",0.0051,0.055,3],
+  ["iglt","iShares Core UK Gilts","IGLT",0.0007,0.005,3],
+  ["vg_bond","Vanguard Global Bond Index (GBP hedged)","GB00BGCZ0B30",0.0015,0.005,3],
+  ["rl_mmf","Royal London Short Term Money Market","GB00B8XYYQ86",0.0010,0.023,1]
+].map(([id,name,ticker,ocf,ret,risk])=>({id,name,ticker,ocf,ret,risk}));
+
+// ===== PRESETS (weights in %) =====
+const PRESETS = {
+  isa: [
+    {id:"isa_one",name:"One-Fund — SWDA",w:{swda:100}},
+    {id:"isa_growth_div",name:"Growth Diversified",w:{swda:40,lg_tech:25,iwqu:20,smt:15}},
+    {id:"isa_tech",name:"Tech-Tilt",w:{lg_tech:30,eqqq:20,iwqu:20,swda:15,smt:15}},
+    {id:"isa_quality",name:"Quality Core",w:{swda:50,iwqu:30,mvol:20}},
+    {id:"isa_allworld_sat",name:"All-World + Satellite",w:{hsbc_allworld:55,lg_tech:20,iwqu:15,smt:10}}
+  ],
+  sipp: [
+    {id:"sipp_one",name:"One-Fund — HSBC All-World",w:{hsbc_allworld:100}},
+    {id:"sipp_core_sat",name:"Core + Satellite",w:{vg_global:40,hsbc_allworld:20,fundsmith:20,lg_tech:15,smt:5}},
+    {id:"sipp_tilt57",name:"Growth-Tilt 57",w:{fundsmith:35,lg_tech:25,csp1:20,smt:10,vg_global:10}},
+    {id:"sipp_max",name:"Maximum Growth",w:{lg_tech:30,polar_tech:15,bg_american:15,smt:15,jam:15,fundsmith:10}},
+    {id:"sipp_growth_div",name:"Growth Diversified",w:{lg_tech:25,fundsmith:20,jam:15,smt:15,mvol:10,vg_global:10,fidelity_em:5}},
+    {id:"sipp_p2_6040",name:"Phase 2 — De-risked 60/40",w:{vg_global:35,fundsmith:20,iglt:20,cgt:15,cty:5,rl_mmf:5}},
+    {id:"sipp_p2_cap",name:"Phase 2 — Capital Preservation",w:{cgt:30,vg_bond:20,iglt:20,vg_global:15,rl_mmf:15}}
+  ]
+};
+const presetById = id => [...PRESETS.isa,...PRESETS.sipp].find(p=>p.id===id);
+
+const DEFAULTS = {
+  isa:{start:20000,contribYear:0,years:15,inflation:3,fee:0,ovOn:false,ov:8,preset:"isa_growth_div",mix:{...presetById("isa_growth_div").w}},
+  sipp:{start:300000,contribMonth:0,age:40,accessAge:57,inflation:3,fee:0,marginal:45,ovOn:false,ov:8,preset:"sipp_tilt57",mix:{...presetById("sipp_tilt57").w},
+        tpOn:false,p1Years:10,p1Preset:"sipp_max",p2Preset:"sipp_p2_6040",p1Mix:{...presetById("sipp_max").w},p2Mix:{...presetById("sipp_p2_6040").w},editPhase:1}
+};
+const clone = o => JSON.parse(JSON.stringify(o));
+const KEY = "isaSippProjection.v1";
+
+// ===== state =====
+let S = {wrapper:"isa", isa:clone(DEFAULTS.isa), sipp:clone(DEFAULTS.sipp), custom:[]};
+try { const saved = JSON.parse(localStorage.getItem(KEY)||"null"); if (saved && saved.isa && saved.sipp) S = {...S, ...saved, isa:{...clone(DEFAULTS.isa),...saved.isa}, sipp:{...clone(DEFAULTS.sipp),...saved.sipp}, custom:saved.custom||[]}; } catch(e) {}
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch(e) {} };
+const funds = () => [...BASE_FUNDS, ...S.custom];
+const fundById = id => funds().find(f=>f.id===id);
+const W = () => S[S.wrapper];
+
+// ===== formatting =====
+const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const gbp = n => (n<0?"−":"") + "£" + Math.round(Math.abs(n)).toLocaleString("en-GB");
+const gbp2 = n => (n<0?"−":"") + "£" + Math.abs(n).toLocaleString("en-GB",{minimumFractionDigits:2,maximumFractionDigits:2});
+const pct = (x,d=1) => (x*100).toFixed(d) + "%";
+const gbpShort = n => Math.abs(n)>=1e6 ? "£"+(n/1e6).toFixed(n>=1e7?0:1)+"m" : Math.abs(n)>=1e3 ? "£"+Math.round(n/1e3)+"k" : "£"+Math.round(n);
+
+// ===== calculation =====
+function blend(mix){
+  let w=0, r=0, o=0, k=0;
+  for (const [id,wt] of Object.entries(mix)) { const f=fundById(id); if(!f||!(wt>0)) continue; w+=wt; r+=wt*(f.ret-f.ocf); o+=wt*f.ocf; k+=wt*f.risk; }
+  return w>0 ? {ret:r/w, ocf:o/w, risk:k/w, total:w} : {ret:0, ocf:0, risk:0, total:0};
+}
+// Core projection: value = value × (1 + r) + contribution − fee, contributions at year end.
+function projectCore({start, years, rateFor, contribution, fee, inflation}){
+  const rows=[{y:0, r:null, c:0, nom:start, real:start}];
+  let v=start;
+  for (let y=1; y<=years; y++){ const r=rateFor(y); v = v*(1+r) + contribution - fee; rows.push({y, r, c:contribution, nom:v, real:v/Math.pow(1+inflation,y)}); }
+  return rows;
+}
+function inputsFor(wr){
+  const s=S[wr], sipp=wr==="sipp";
+  const years = sipp ? Math.max(0, s.accessAge - s.age) : Math.max(0, Math.round(s.years));
+  const isaAsked = Math.max(0, s.contribYear||0);
+  const contribution = sipp ? Math.max(0, s.contribMonth||0)*12*TAX.reliefGrossUp : Math.min(isaAsked, TAX.isaAllowance);
+  const twoPhase = sipp && s.tpOn && !s.ovOn;
+  const p1Years = Math.min(s.p1Years, Math.max(1, years));
+  const b = blend(s.mix), b1 = blend(s.p1Mix||{}), b2 = blend(s.p2Mix||{});
+  const rateFor = y => s.ovOn ? s.ov/100 : twoPhase ? (y<=p1Years ? b1.ret : b2.ret) : b.ret;
+  return {s, sipp, years, isaAsked, contribution, twoPhase, p1Years, b, b1, b2, rateFor};
+}
+
+// ===== DOM =====
+const $ = id => document.getElementById(id);
+const numIds = ["start","contribYear","contribMonth","years","age","accessAge","fee"];
+
+function syncInputs(){
+  const s=W(), sipp=S.wrapper==="sipp";
+  $("wIsa").setAttribute("aria-pressed", !sipp); $("wSipp").setAttribute("aria-pressed", sipp);
+  $("subtitle").textContent = sipp ? "Self-Invested Personal Pension" : "Stocks & Shares ISA";
+  document.querySelectorAll("[data-only]").forEach(el => el.classList.toggle("hide", el.dataset.only!==S.wrapper));
+  for (const id of numIds) if (s[id]!==undefined) $(id).value = s[id];
+  $("inflation").value = s.inflation; $("ov").value = s.ov; $("ovOn").checked = s.ovOn;
+  if (sipp){ $("marginal").value = s.marginal; $("tpOn").checked = s.tpOn; $("p1Years").value = s.p1Years;
+    const opts = `<option value="">Custom mix</option>` + PRESETS.sipp.map(p=>`<option value="${p.id}">${esc(p.name)} (${pct(blend(p.w).ret)})</option>`).join("");
+    $("p1Preset").innerHTML = opts; $("p2Preset").innerHTML = opts; $("p1Preset").value = s.p1Preset||""; $("p2Preset").value = s.p2Preset||""; }
+  $("ftYear").textContent = TAX.taxYear;
+  renderAll();
+}
+
+function currentMixKey(){ const s=W(); return (S.wrapper==="sipp" && s.tpOn) ? (s.editPhase===2 ? "p2Mix" : "p1Mix") : "mix"; }
+
+function renderControls(){
+  const s=W(), sipp=S.wrapper==="sipp", tp = sipp && s.tpOn;
+  $("inflOut").textContent = Number(s.inflation).toFixed(1)+"%";
+  $("ovOut").textContent = s.ovOn ? Number(s.ov).toFixed(1)+"%" : "off";
+  $("ovBox").classList.toggle("hide", !s.ovOn);
+  if (sipp){ $("tpBox").classList.toggle("hide", !s.tpOn); $("p1Out").textContent = s.p1Years;
+    $("p1Years").max = Math.max(1, s.accessAge - s.age - 1); }
+  $("presetWrap").classList.toggle("hide", tp);
+  $("phaseTabs").classList.toggle("hide", !tp);
+  document.querySelectorAll("#phaseTabs button").forEach(b=>b.setAttribute("aria-pressed", String(+b.dataset.ph===(s.editPhase||1))));
+  $("presets").innerHTML = PRESETS[S.wrapper].map(p => `<button type="button" class="preset" data-p="${p.id}" aria-pressed="${s.preset===p.id}"><b>${esc(p.name)}<span>${pct(blend(p.w).ret)}</span></b><small>${Object.entries(p.w).map(([id,w])=>esc(id)+" "+w).join(", ")}</small></button>`).join("");
+}
+
+function renderMix(){
+  const key=currentMixKey(), mix=W()[key];
+  const held = Object.keys(mix).filter(id=>fundById(id));
+  $("mixList").innerHTML = held.length ? held.map(id => { const f=fundById(id), w=mix[id];
+    return `<div class="fund" data-id="${esc(id)}"><div class="t"><div><div class="n">${esc(f.name)}</div><div class="m">${esc(f.ticker||"custom")} · 10y ${pct(f.ret)} · OCF ${pct(f.ocf,2)} · risk ${f.risk}</div></div><button type="button" class="x" data-rm="${esc(id)}" aria-label="Remove ${esc(f.name)}">×</button></div>
+      <div class="w"><input type="range" min="0" max="100" step="1" value="${w}" data-w="${esc(id)}" aria-label="Weight for ${esc(f.name)}"><input type="number" min="0" max="100" step="1" value="${w}" data-wn="${esc(id)}" aria-label="Weight % for ${esc(f.name)}"><span class="m">%</span></div></div>`; }).join("")
+    : `<p class="hint">No funds yet. Add one below or pick a preset.</p>`;
+  const avail = funds().filter(f=>!(f.id in mix));
+  $("addSel").innerHTML = avail.length ? avail.map(f=>`<option value="${esc(f.id)}">${esc(f.name)} — ${pct(f.ret)}</option>`).join("") : `<option value="">All funds already held</option>`;
+  renderMixSummary();
+}
+function renderMixSummary(){
+  const b=blend(W()[currentMixKey()]); const t=Math.round(b.total*10)/10;
+  $("badge").textContent = (Number.isInteger(t)?t:t.toFixed(1)) + "%";
+  $("badge").className = "badge " + (Math.abs(b.total-100)<0.05 ? "ok" : "err");
+  $("mixSum").textContent = `Blend ${pct(b.ret,2)} net of OCF · weighted OCF ${pct(b.ocf,2)} · weighted risk ${b.risk.toFixed(1)}/10`;
+}
+
+function renderResults(){
+  const I = inputsFor(S.wrapper), {s,sipp,years} = I;
+  const rows = projectCore({start:s.start||0, years, rateFor:I.rateFor, contribution:I.contribution, fee:s.fee||0, inflation:s.inflation/100});
+  const last = rows[rows.length-1];
+  const putIn = (s.start||0) + I.contribution*years;
+  let retTxt, retSrc;
+  if (s.ovOn){ retTxt = pct(s.ov/100,1); retSrc = "Source: override slider"; }
+  else if (I.twoPhase){ const p2y = years-I.p1Years; const eff = years>0 ? Math.pow(Math.pow(1+I.b1.ret,I.p1Years)*Math.pow(1+I.b2.ret,Math.max(0,p2y)),1/years)-1 : 0;
+    retTxt = `${pct(I.b1.ret)} → ${pct(I.b2.ret)}`; retSrc = `Source: phases · effective ${pct(eff,2)} a year`; }
+  else { retTxt = pct(I.b.ret,2); retSrc = `Source: fund blend, net of ${pct(I.b.ocf,2)} OCF`; }
+  const when = sipp ? `at age ${s.accessAge}` : `after ${years} years`;
+  const cards = [
+    ["lead","Final value (nominal)", gbp(last.nom), when],
+    ["","In today's money", gbp(last.real), `at ${Number(s.inflation).toFixed(1)}% inflation`],
+    ["","Return used", retTxt, retSrc],
+    ["","Multiple of money put in", putIn>0 ? (last.nom/putIn).toFixed(2)+"×" : "—", `${gbp(putIn)} in${sipp?" (incl. tax relief)":""}`],
+    ["","Total growth", gbp(last.nom-putIn), `over ${years} years`]
+  ];
+  $("stats").innerHTML = cards.map(([c,k,v,sub])=>`<div class="stat ${c}"><div class="k">${k}</div><div class="v">${esc(v)}</div><div class="s">${esc(sub)}</div></div>`).join("");
+
+  const warns = [];
+  if (!sipp && I.isaAsked > TAX.isaAllowance) warns.push(["bad",`ISA contributions are capped at the ${gbp(TAX.isaAllowance)} annual allowance. The projection uses ${gbp(TAX.isaAllowance)} a year, not ${gbp(I.isaAsked)}.`]);
+  if (sipp){
+    const gross = I.contribution, net = (s.contribMonth||0)*12, extra = gross*Math.max(0,(s.marginal/100)-TAX.basicRate);
+    if (gross>0) warns.push(["note",`You pay ${gbp(net)} a year; the provider adds ${gbp(gross-net)} basic-rate relief, so ${gbp(gross)} goes into the pot.` + (extra>0 ? ` At ${s.marginal}% you can also claim about ${gbp(extra)} a year through Self Assessment (paid to you, not the pot).` : "")]);
+    if (gross > TAX.annualAllowance) warns.push(["bad",`Gross contributions of ${gbp(gross)} exceed the ${gbp(TAX.annualAllowance)} annual allowance (before any taper or carry forward). The excess may be taxed.`]);
+    if (s.accessAge < TAX.minPensionAge) warns.push(["warn",`Access age ${s.accessAge} is below the minimum pension age of ${TAX.minPensionAge}, which applies from ${TAX.minPensionAgeFrom}.`]);
+    if (s.tpOn && s.ovOn) warns.push(["warn","The return override is on, so it replaces both phases."]);
+  }
+  const b = I.twoPhase ? null : blend(s.mix);
+  if (!s.ovOn && b && Math.abs(b.total-100)>=0.05) warns.push(["warn",`Fund weights add up to ${b.total.toFixed(0)}%, not 100%. The blend is scaled to the weights you have; use "Normalise to 100%" to tidy them.`]);
+  $("warns").innerHTML = warns.map(([c,t]) => `<div class="${c==="note"?"note":"warn"+(c==="bad"?" bad":"")}">${esc(t)}</div>`).join("");
+
+  $("tfcPanel").classList.toggle("hide", !sipp);
+  if (sipp){ const q = last.nom*TAX.taxFreeShare, avail = Math.min(q, TAX.lumpSumAllowance), eff = last.nom>0 ? avail/last.nom : 0;
+    $("tfc").innerHTML = `<div><div class="k">25% of the pot</div><div class="v">${gbp(q)}</div></div><div><div class="k">Tax-free cash available</div><div class="v">${gbp(avail)}</div><div class="k">${q>TAX.lumpSumAllowance?"capped by the "+gbp(TAX.lumpSumAllowance)+" lump sum allowance":"under the "+gbp(TAX.lumpSumAllowance)+" cap"}</div></div><div><div class="k">Effective tax-free share</div><div class="v">${pct(eff)}</div></div>`; }
+
+  $("thT").textContent = sipp ? "Year / age" : "Year";
+  $("tbody").innerHTML = rows.map(r => `<tr class="${I.twoPhase && r.y>I.p1Years ? "p2":""}"><td>${sipp ? r.y+" · age "+(s.age+r.y) : r.y}</td><td class="n">${r.r===null?"—":pct(r.r,2)}</td><td class="n">${r.y?gbp(r.c):"—"}</td><td class="n">${gbp(r.nom)}</td><td class="n">${gbp(r.real)}</td></tr>`).join("");
+  $("lgP2").classList.toggle("hide", !I.twoPhase);
+  lastChart = {rows, sipp, age:s.age, p1:I.twoPhase ? I.p1Years : null};
+  drawChart();
+  save();
+}
+
+// ===== chart =====
+let lastChart = null;
+function drawChart(){
+  if (!lastChart) return;
+  const svg=$("chart"), Wd=svg.clientWidth||600, H=svg.clientHeight||320, {rows,sipp,age,p1}=lastChart;
+  const narrow = Wd<520, padL=narrow?46:60, padR=14, padT=12, padB=34;
+  const n = rows.length-1 || 1, maxY = Math.max(1,...rows.map(r=>r.nom))*1.06;
+  const sx = y => padL + (y/n)*(Wd-padL-padR), sy = v => padT + (1-v/maxY)*(H-padT-padB);
+  const step = (()=>{ const raw=maxY/4, p=Math.pow(10,Math.floor(Math.log10(raw))); return [1,2,2.5,5,10].map(m=>m*p).find(m=>m>=raw); })();
+  let g = "";
+  if (p1!==null && p1<n) g += `<rect x="${sx(p1)}" y="${padT}" width="${sx(n)-sx(p1)}" height="${H-padT-padB}" fill="rgba(240,185,85,.10)"/><text x="${sx(p1)+6}" y="${padT+14}" fill="#f0b955" font-size="11">Phase 2 · de-risk at ${sipp?"age "+(age+p1):"year "+p1}</text>`;
+  for (let v=0; v<=maxY; v+=step) g += `<line x1="${padL}" x2="${Wd-padR}" y1="${sy(v)}" y2="${sy(v)}" stroke="#2a3340" stroke-dasharray="2 4"/><text x="${padL-8}" y="${sy(v)+4}" text-anchor="end" fill="#93a0b0" font-size="11" font-family="ui-monospace,monospace">${gbpShort(v)}</text>`;
+  const ticks = narrow ? [0, n] : [0, Math.round(n/4), Math.round(n/2), Math.round(3*n/4), n];
+  [...new Set(ticks)].forEach(t => g += `<text x="${sx(t)}" y="${H-12}" text-anchor="middle" fill="#93a0b0" font-size="11">${sipp ? age+t : t}</text>`);
+  g += `<text x="${Wd-padR}" y="${H-1}" text-anchor="end" fill="#64707f" font-size="10">${sipp?"Age":"Year"}</text>`;
+  if (!narrow) g += `<text x="12" y="${padT+ (H-padT-padB)/2}" fill="#64707f" font-size="10" transform="rotate(-90 12 ${padT+(H-padT-padB)/2})" text-anchor="middle">Value (£)</text>`;
+  const line = k => rows.map((r,i)=>(i?"L":"M")+sx(r.y).toFixed(1)+" "+sy(r[k]).toFixed(1)).join(" ");
+  g += `<path d="${line("nom")} L ${sx(n)} ${sy(0)} L ${sx(0)} ${sy(0)} Z" fill="rgba(91,157,255,.12)"/>`;
+  g += `<path d="${line("nom")}" fill="none" stroke="#5b9dff" stroke-width="2.4"/><path d="${line("real")}" fill="none" stroke="#93a0b0" stroke-width="1.6" stroke-dasharray="5 4"/>`;
+  g += `<line id="hov" y1="${padT}" y2="${H-padB}" stroke="#e8edf3" stroke-opacity=".35" display="none"/>`;
+  svg.innerHTML = g;
+  svg.onpointermove = e => { const rect=svg.getBoundingClientRect(), x=e.clientX-rect.left; const i=Math.max(0,Math.min(n,Math.round((x-padL)/(Wd-padL-padR)*n))); const r=rows[i]; if(!r) return;
+    const hv=$("hov"); hv.setAttribute("x1",sx(r.y)); hv.setAttribute("x2",sx(r.y)); hv.setAttribute("display","");
+    const tip=$("tip"); tip.style.display="block"; tip.textContent = `${sipp?"Age "+(age+r.y):"Year "+r.y} · ${gbp(r.nom)} · real ${gbp(r.real)}`;
+    tip.style.left = Math.min(Math.max(0,sx(r.y)-tip.offsetWidth/2), Wd-tip.offsetWidth)+"px"; tip.style.top="2px"; };
+  svg.onpointerleave = () => { $("tip").style.display="none"; const hv=$("hov"); if(hv) hv.setAttribute("display","none"); };
+}
+const ro = new ResizeObserver(drawChart); ro.observe($("fig"));
+
+function renderAll(){ renderControls(); renderMix(); renderResults(); }
+
+// ===== events =====
+function setWrapper(w){ S.wrapper=w; syncInputs(); }
+$("wIsa").onclick = () => setWrapper("isa");
+$("wSipp").onclick = () => setWrapper("sipp");
+$("reset").onclick = () => { S[S.wrapper] = clone(DEFAULTS[S.wrapper]); syncInputs(); };
+for (const id of numIds) $(id).addEventListener("input", e => { const v=parseFloat(e.target.value); W()[id] = isFinite(v) ? v : 0; renderControls(); renderResults(); });
+$("inflation").addEventListener("input", e => { W().inflation=parseFloat(e.target.value); renderControls(); renderResults(); });
+$("ov").addEventListener("input", e => { W().ov=parseFloat(e.target.value); renderControls(); renderResults(); });
+$("ovOn").addEventListener("change", e => { W().ovOn=e.target.checked; renderControls(); renderResults(); });
+$("marginal").addEventListener("change", e => { W().marginal=parseFloat(e.target.value); renderResults(); });
+$("tpOn").addEventListener("change", e => { W().tpOn=e.target.checked; W().editPhase=1; renderAll(); });
+$("p1Years").addEventListener("input", e => { W().p1Years=parseInt(e.target.value,10); renderControls(); renderResults(); });
+$("p1Preset").addEventListener("change", e => { const s=W(); s.p1Preset=e.target.value; s.p1Mix={...presetById(s.p1Preset).w}; s.editPhase=1; renderAll(); });
+$("p2Preset").addEventListener("change", e => { const s=W(); s.p2Preset=e.target.value; s.p2Mix={...presetById(s.p2Preset).w}; s.editPhase=2; renderAll(); });
+$("phaseTabs").addEventListener("click", e => { const b=e.target.closest("button"); if(!b) return; W().editPhase=+b.dataset.ph; renderControls(); renderMix(); });
+$("presets").addEventListener("click", e => { const b=e.target.closest("[data-p]"); if(!b) return; const s=W(); s.preset=b.dataset.p; s.mix={...presetById(s.preset).w}; renderAll(); });
+function mixChanged(){ const s=W(), key=currentMixKey(); if (key==="mix") s.preset=null; else if (key==="p1Mix") s.p1Preset=""; else s.p2Preset="";
+  if (key!=="mix") { $(key==="p1Mix"?"p1Preset":"p2Preset").value=""; } }
+$("mixList").addEventListener("input", e => { const id=e.target.dataset.w||e.target.dataset.wn; if(!id) return; let v=Math.max(0,Math.min(100,parseFloat(e.target.value)||0));
+  W()[currentMixKey()][id]=v; const row=e.target.closest(".fund"); row.querySelector("[data-w]").value=v; if (e.target.dataset.w) row.querySelector("[data-wn]").value=v;
+  mixChanged(); renderMixSummary(); document.querySelectorAll("#presets .preset").forEach(b=>b.setAttribute("aria-pressed","false")); renderResults(); });
+$("mixList").addEventListener("click", e => { const id=e.target.dataset && e.target.dataset.rm; if(!id) return; delete W()[currentMixKey()][id]; mixChanged(); renderAll(); });
+$("addBtn").onclick = () => { const id=$("addSel").value; if(!id) return; W()[currentMixKey()][id]=10; mixChanged(); renderAll(); };
+$("normBtn").onclick = () => { const mix=W()[currentMixKey()], t=Object.values(mix).reduce((a,b)=>a+(b>0?b:0),0); if(t<=0) return;
+  const ids=Object.keys(mix); let acc=0; ids.forEach((id,i)=>{ if(i<ids.length-1){ mix[id]=Math.round(mix[id]/t*1000)/10; acc+=mix[id]; } else mix[id]=Math.round((100-acc)*10)/10; }); mixChanged(); renderAll(); };
+$("cAdd").onclick = () => { const name=$("cName").value.trim(); if(!name){ $("cName").focus(); return; }
+  const f={id:"custom_"+Date.now().toString(36), name, ticker:"", ret:(parseFloat($("cRet").value)||0)/100, ocf:(parseFloat($("cOcf").value)||0)/100, risk:Math.max(1,Math.min(10,parseInt($("cRisk").value,10)||5))};
+  S.custom.push(f); W()[currentMixKey()][f.id]=10; $("cName").value=""; mixChanged(); renderAll(); };
+
+// ===== spec test cases, using the same functions =====
+function runTests(){
+  const near=(a,b,t=0.011)=>Math.abs(a-b)<=t;
+  const t1 = projectCore({start:100000,years:10,rateFor:()=>0.10,contribution:0,fee:0,inflation:0.03}).pop();
+  const t2 = projectCore({start:100000,years:10,rateFor:()=>0.10,contribution:12000,fee:0,inflation:0.03}).pop();
+  const bi = blend(presetById("isa_growth_div").w), bs = blend(presetById("sipp_tilt57").w);
+  const gross = 400*12*TAX.reliefGrossUp, extra = gross*(0.45-TAX.basicRate);
+  const lsa = Math.min(2000000*TAX.taxFreeShare, TAX.lumpSumAllowance);
+  const T = [
+    ["Compounding — nominal","£259,374.25",gbp2(t1.nom),near(t1.nom,259374.25)],
+    ["Compounding — real at 3%","£192,998.80",gbp2(t1.real),near(t1.real,192998.80)],
+    ["Contributions £12,000/yr","£450,623.34",gbp2(t2.nom),near(t2.nom,450623.34,0.02)],
+    ["Blend — ISA Growth Diversified","12.78% net · OCF 0.27%",`${pct(bi.ret,2)} net · OCF ${pct(bi.ocf,2)}`,pct(bi.ret,2)==="12.78%"&&pct(bi.ocf,2)==="0.27%"],
+    ["Blend — SIPP Growth-Tilt 57","13.09%",pct(bs.ret,2),pct(bs.ret,2)==="13.09%"],
+    ["SIPP relief — £400/month net","£6,000 to pot · £1,500 extra",`${gbp(gross)} to pot · ${gbp(extra)} extra`,gross===6000&&near(extra,1500)],
+    ["LSA — £2m pot","£268,275 (13.4%)",`${gbp(lsa)} (${pct(lsa/2000000)})`,lsa===268275&&pct(lsa/2000000)==="13.4%"]
+  ];
+  $("testBody").innerHTML = T.map(([c,e,g,ok])=>`<tr><td>${c}</td><td>${e}</td><td>${g}</td><td class="${ok?"ok":"no"}">${ok?"✓ match":"✗ differs"}</td></tr>`).join("");
+  return T;
+}
+window.__tests = runTests;
+
+syncInputs();
+runTests();
+}
+</script>
+</body>
+</html>
